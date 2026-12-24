@@ -14,6 +14,9 @@ function getTransporter() {
     port: env.MAIL_PORT,
     secure: env.MAIL_PORT === 465 || env.MAIL_ENCRYPTION === 'ssl',
     requireTLS: env.MAIL_ENCRYPTION === 'tls',
+    connectionTimeout: 6000,
+    greetingTimeout: 6000,
+    socketTimeout: 10000,
     auth: {
       user: env.MAIL_USERNAME,
       pass: env.MAIL_PASSWORD,
@@ -23,7 +26,6 @@ function getTransporter() {
 }
 
 export async function sendOtpEmail({ to, otp, purpose }) {
-  const tx = getTransporter();
   const isRegister = purpose === 'register';
   const subject = isRegister
     ? `Your GYMFUEL Verification Code: ${otp}`
@@ -46,12 +48,53 @@ export async function sendOtpEmail({ to, otp, purpose }) {
       <p style="margin:0;font-size:12px;color:#737373;">This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>
     </div>
   `;
+  const text = `${title}\n\nYour GYMFUEL OTP is: ${otp}\nValid for 10 minutes.`;
+  const fromName = env.MAIL_FROM_NAME || 'GYMFUEL';
+  const fromEmail = env.MAIL_FROM_ADDRESS || env.MAIL_USERNAME;
 
+  // 1. HTTPS Webhook (e.g. Google Apps Script — works on Render Free Tier without SMTP ports)
+  if (env.MAIL_WEBHOOK_URL) {
+    const res = await fetch(env.MAIL_WEBHOOK_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to, subject, text, html, fromName }),
+    });
+    if (!res.ok) {
+      throw new ApiError(502, 'EMAIL_SEND_FAILED', `Mail webhook failed (${res.status})`);
+    }
+    return;
+  }
+
+  // 2. Brevo HTTPS API (works on Render Free Tier, 300 free emails/day)
+  if (env.BREVO_API_KEY) {
+    const res = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'api-key': env.BREVO_API_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        sender: { name: fromName, email: fromEmail },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+        textContent: text,
+      }),
+    });
+    if (!res.ok) {
+      const body = await res.text().catch(() => '');
+      throw new ApiError(502, 'EMAIL_SEND_FAILED', `Brevo API error (${res.status}): ${body.slice(0, 120)}`);
+    }
+    return;
+  }
+
+  // 3. Direct SMTP (local / paid servers with outbound SMTP ports open)
+  const tx = getTransporter();
   await tx.sendMail({
-    from: `"${env.MAIL_FROM_NAME || 'GYMFUEL'}" <${env.MAIL_FROM_ADDRESS || env.MAIL_USERNAME}>`,
+    from: `"${fromName}" <${fromEmail}>`,
     to,
     subject,
-    text: `${title}\n\nYour GYMFUEL OTP is: ${otp}\nValid for 10 minutes.`,
+    text,
     html,
   });
 }
