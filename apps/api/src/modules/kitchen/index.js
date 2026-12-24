@@ -1,0 +1,586 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import { ROLES } from '@gymfuel/shared';
+import { emailSchema } from '@gymfuel/validation';
+import { prisma } from '../../database/prisma.js';
+import { authenticate, requireRole } from '../../middleware/auth.js';
+import { validate } from '../../middleware/validate.js';
+import { ApiError } from '../../utils/ApiError.js';
+import { wrap } from '../../utils/asyncHandler.js';
+import { sendExpoPush } from '../../utils/push.js';
+import { calculateKitchenBill } from '../../utils/billing.js';
+
+const router = Router();
+router.use(authenticate, requireRole(ROLES.KITCHEN_MANAGER, ROLES.KITCHEN_STAFF));
+
+/** Derive active kitchenId strictly from req.auth.kitchenIds (never trust arbitrary client IDs). */
+function resolveKitchenId(req) {
+  const allowed = req.auth.kitchenIds ?? [];
+  if (!allowed.length) throw new ApiError(403, 'NO_KITCHEN_ASSIGNED', 'No kitchen assigned to this session');
+  const requested = req.headers['x-kitchen-id'];
+  if (typeof requested === 'string' && requested) {
+    if (!allowed.includes(requested)) throw new ApiError(403, 'FORBIDDEN', 'You do not have access to this kitchen');
+    return requested;
+  }
+  return allowed[0];
+}
+
+const idParams = z.object({ id: z.string().uuid('Invalid id') });
+const num0 = z.coerce.number().min(0, 'Must be 0 or more').default(0);
+
+const productSchema = z.object({
+  name: z.string().trim().min(2, 'Product name must be at least 2 characters').max(120),
+  description: z.string().trim().max(500).nullish(),
+  dietType: z.enum(['VEG', 'NON_VEG', 'EGG', 'VEGAN']).default('VEG'),
+  basePrice: z.coerce.number().min(0, 'Price must be 0 or more').default(0),
+  discountPercent: z.coerce.number().min(0).max(95).default(0),
+  calories: num0,
+  proteinG: num0,
+  carbsG: num0,
+  fatG: num0,
+  stockQty: z.coerce.number().int().min(0, 'Stock cannot be negative').default(20),
+  isSoldOut: z.boolean().default(false),
+  isActive: z.boolean().default(true),
+  customizationGroups: z.array(z.object({
+    name: z.string().trim().min(1, 'Group name is required').max(60),
+    isRequired: z.boolean().default(false),
+    maxSelect: z.coerce.number().int().min(1).default(1),
+    options: z.array(z.object({
+      name: z.string().trim().min(1, 'Option name is required').max(60),
+      priceDelta: z.coerce.number().default(0),
+      calories: num0,
+      proteinG: num0,
+      carbsG: num0,
+      fatG: num0,
+    })).default([]),
+  })).default([]),
+});
+
+const customerSchema = z.object({
+  fullName: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
+  email: emailSchema,
+  phone: z.string().trim().max(30).nullish(),
+  goal: z.string().trim().max(80).nullish(),
+  dailyCalories: z.coerce.number().int().min(500).max(10000).nullish(),
+  notes: z.string().trim().max(500).nullish(),
+  isActive: z.boolean().default(true),
+});
+
+const orderCreateSchema = z.object({
+  customerId: z.string().uuid('Select a customer'),
+  totalAmount: z.coerce.number().min(0, 'Total must be 0 or more').optional(),
+  status: z.enum(['PENDING', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']).default('PENDING'),
+  items: z.array(z.object({
+    productId: z.string().uuid('Select a product'),
+    quantity: z.coerce.number().int().min(1).max(100).default(1),
+  })).optional(),
+});
+
+const orderStatusSchema = z.object({
+  status: z.enum(['PENDING', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']),
+});
+
+// Dashboard
+router.get('/dashboard', wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const kitchen = await prisma.kcKitchen.findFirst({ where: { id: kitchenId, businessId }, select: { id: true, name: true, code: true, city: true } });
+  if (!kitchen) throw new ApiError(401, 'UNAUTHENTICATED', 'Kitchen session is no longer valid. Please log in again.');
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const [productsCount, activeProducts, customersCount, ordersCount, todayOrdersCount, todaySalesAgg, totalSalesAgg, recentOrders, settings] = await Promise.all([
+    prisma.coMeal.count({ where: { businessId, kitchenId } }),
+    prisma.coMeal.count({ where: { businessId, kitchenId, isActive: true } }),
+    prisma.csUser.count({ where: { businessId, OR: [{ kitchenId }, { orders: { some: { kitchenId } } }] } }),
+    prisma.coOrder.count({ where: { businessId, kitchenId } }),
+    prisma.coOrder.count({ where: { businessId, kitchenId, placedAt: { gte: startOfToday } } }),
+    prisma.coOrder.aggregate({
+      where: { businessId, kitchenId, placedAt: { gte: startOfToday }, status: { not: 'CANCELLED' } },
+      _sum: { totalAmount: true },
+    }),
+    prisma.coOrder.aggregate({
+      where: { businessId, kitchenId, status: { not: 'CANCELLED' } },
+      _sum: { totalAmount: true },
+    }),
+    prisma.coOrder.findMany({
+      where: { businessId, kitchenId },
+      include: { customer: { select: { fullName: true } } },
+      orderBy: { placedAt: 'desc' },
+      take: 8,
+    }),
+    prisma.owBusinessSettings.findUnique({ where: { businessId } }),
+  ]);
+  res.json({
+    success: true,
+    data: {
+      kitchen,
+      currency: settings?.currency ?? 'INR',
+      productsCount,
+      activeProducts,
+      customersCount,
+      ordersCount,
+      todayOrdersCount,
+      todaySales: Number(todaySalesAgg._sum.totalAmount ?? 0),
+      totalSales: Number(totalSalesAgg._sum.totalAmount ?? 0),
+      recentOrders: recentOrders.map((o) => ({
+        id: o.id,
+        status: o.status,
+        totalAmount: o.totalAmount,
+        itemsSummary: o.itemsSummary ?? [],
+        placedAt: o.placedAt,
+        customerName: o.customer.fullName,
+      })),
+    },
+  });
+}));
+
+// Products (customizable + nutrition calculation)
+const productInclude = { customizationGroups: { include: { options: true } } };
+
+router.get('/products', wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const rows = await prisma.coMeal.findMany({
+    where: {
+      businessId,
+      kitchenId,
+      ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}),
+    },
+    include: productInclude,
+    orderBy: { createdAt: 'desc' },
+  });
+  res.json({ success: true, data: rows });
+}));
+
+router.post('/products', validate({ body: productSchema }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const { customizationGroups, ...rest } = req.body;
+  const isSoldOut = rest.stockQty <= 0 ? true : rest.isSoldOut;
+  const row = await prisma.coMeal.create({
+    data: {
+      ...rest,
+      isSoldOut,
+      businessId,
+      kitchenId,
+      variants: { create: [{ name: 'Standard', portionMultiplier: 1, price: rest.basePrice, isActive: rest.isActive }] },
+      customizationGroups: {
+        create: customizationGroups.map(({ options, ...g }) => ({ ...g, options: { create: options } })),
+      },
+    },
+    include: productInclude,
+  });
+  res.status(201).json({ success: true, data: row });
+}));
+
+router.patch('/products/:id', validate({ params: idParams }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.coMeal.findFirst({ where: { id: req.params.id, businessId, kitchenId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Product not found');
+  const { customizationGroups, ...rest } = productSchema.partial().parse(req.body);
+  const patchData = { ...rest };
+  if (typeof rest.stockQty === 'number') {
+    patchData.isSoldOut = rest.stockQty <= 0 ? true : Boolean(rest.isSoldOut ?? false);
+  } else if (rest.isSoldOut === true) {
+    patchData.stockQty = 0;
+  }
+  const row = await prisma.coMeal.update({
+    where: { id: existing.id },
+    data: {
+      ...patchData,
+      ...(customizationGroups
+        ? {
+            customizationGroups: {
+              deleteMany: {},
+              create: customizationGroups.map(({ options, ...g }) => ({ ...g, options: { create: options } })),
+            },
+          }
+        : {}),
+    },
+    include: productInclude,
+  });
+  res.json({ success: true, data: row });
+}));
+
+router.delete('/products/:id', validate({ params: idParams }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.coMeal.findFirst({ where: { id: req.params.id, businessId, kitchenId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Product not found');
+  await prisma.coMeal.delete({ where: { id: existing.id } });
+  res.json({ success: true, data: { id: existing.id } });
+}));
+
+// Customers who ordered from this kitchen branch (or were created by it)
+router.get('/customers', wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const rows = await prisma.csUser.findMany({
+    where: {
+      businessId,
+      AND: [
+        { OR: [{ kitchenId }, { orders: { some: { kitchenId } } }] },
+        ...(q ? [{ OR: [{ fullName: { contains: q, mode: 'insensitive' } }, { email: { contains: q, mode: 'insensitive' } }, { phone: { contains: q, mode: 'insensitive' } }] }] : []),
+      ],
+    },
+    select: {
+      id: true, fullName: true, email: true, phone: true, goal: true, dailyCalories: true, notes: true,
+      isActive: true, createdAt: true, orders: { where: { kitchenId }, select: { id: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+  res.json({ success: true, data: rows.map(({ orders, ...r }) => ({ ...r, orderCount: orders.length })) });
+}));
+
+router.post('/customers', validate({ body: customerSchema }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const row = await prisma.csUser.create({
+    data: { ...req.body, businessId, kitchenId },
+    select: { id: true, fullName: true, email: true, phone: true, goal: true, dailyCalories: true, notes: true, isActive: true, createdAt: true },
+  });
+  res.status(201).json({ success: true, data: { ...row, orderCount: 0 } });
+}));
+
+router.patch('/customers/:id', validate({ params: idParams }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.csUser.findFirst({ where: { id: req.params.id, businessId, kitchenId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Customer not found');
+  const body = customerSchema.partial().parse(req.body);
+  const row = await prisma.csUser.update({
+    where: { id: existing.id },
+    data: body,
+    select: { id: true, fullName: true, email: true, phone: true, goal: true, dailyCalories: true, notes: true, isActive: true, createdAt: true },
+  });
+  res.json({ success: true, data: row });
+}));
+
+router.delete('/customers/:id', validate({ params: idParams }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.csUser.findFirst({ where: { id: req.params.id, businessId, kitchenId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Customer not found');
+  await prisma.csUser.delete({ where: { id: existing.id } });
+  res.json({ success: true, data: { id: existing.id } });
+}));
+
+// Orders for this kitchen
+const STATUS_MESSAGES = {
+  CONFIRMED: ['Order Confirmed', 'Your meal order has been confirmed by the kitchen.'],
+  PREPARING: ['Preparing Your Meal', 'The kitchen has started preparing your fresh meal!'],
+  OUT_FOR_DELIVERY: ['Out for Delivery', 'Your meal is on the way with our delivery partner.'],
+  DELIVERED: ['Order Delivered', 'Your GYMFUEL meal has been delivered. Enjoy!'],
+  CANCELLED: ['Order Cancelled', 'Your order was cancelled by the kitchen.'],
+};
+
+router.get('/orders', wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const status = typeof req.query.status === 'string' && req.query.status ? req.query.status : undefined;
+  const rows = await prisma.coOrder.findMany({
+    where: { businessId, kitchenId, ...(status ? { status } : {}) },
+    include: {
+      customer: { select: { id: true, fullName: true, phone: true, address: true, locationUrl: true } },
+      payment: { select: { id: true, method: true, status: true, provider: true, transactionRef: true } },
+    },
+    orderBy: { placedAt: 'desc' },
+    take: 200,
+  });
+  res.json({
+    success: true,
+    data: rows.map((o) => ({
+      id: o.id,
+      status: o.status,
+      subtotalAmount: o.subtotalAmount,
+      discountAmount: o.discountAmount,
+      gstAmount: o.gstAmount,
+      deliveryCharge: o.deliveryCharge,
+      gstMode: o.gstMode,
+      totalAmount: o.totalAmount,
+      deliveryAddress: o.deliveryAddress ?? o.customer.address ?? null,
+      deliveryLocationUrl: o.deliveryLocationUrl ?? o.customer.locationUrl ?? null,
+      deliverySlot: o.deliverySlot,
+      paymentMethod: o.payment?.method ?? o.paymentMethod ?? 'COD',
+      paymentStatus: o.payment?.status ?? 'PENDING',
+      paymentProvider: o.payment?.provider ?? 'COD',
+      itemsSummary: o.itemsSummary ?? [],
+      placedAt: o.placedAt,
+      customerId: o.customer.id,
+      customerName: o.customer.fullName,
+      customerPhone: o.customer.phone,
+    })),
+  });
+}));
+
+router.post('/orders', validate({ body: orderCreateSchema }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const { customerId, status, items } = req.body;
+  const customer = await prisma.csUser.findFirst({
+    where: { id: customerId, businessId, OR: [{ kitchenId }, { orders: { some: { kitchenId } } }] },
+  });
+  if (!customer) throw new ApiError(400, 'INVALID_CUSTOMER', 'Customer does not belong to this kitchen');
+
+  let computedTotal = req.body.totalAmount ?? 0;
+  let bill = { subtotalAmount: computedTotal, discountAmount: 0, gstAmount: 0, deliveryCharge: 0, gstMode: 'NONE', totalAmount: computedTotal };
+  let itemsSummary = [];
+  const stockDecrements = new Map();
+
+  if (items?.length) {
+    const kitchen = await prisma.kcKitchen.findUnique({ where: { id: kitchenId } });
+    const productIds = [...new Set(items.map((i) => i.productId))];
+    const products = await prisma.coMeal.findMany({ where: { id: { in: productIds }, businessId, kitchenId } });
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const lineItems = [];
+    for (const item of items) {
+      const prod = byId.get(item.productId);
+      if (!prod) throw new ApiError(400, 'INVALID_PRODUCT', 'Selected product does not belong to this kitchen');
+      const used = (stockDecrements.get(prod.id) ?? 0) + item.quantity;
+      if (prod.isSoldOut || prod.stockQty < used) {
+        throw new ApiError(
+          400,
+          'SOLD_OUT',
+          prod.isSoldOut || prod.stockQty <= 0 ? `"${prod.name}" is sold out` : `Only ${prod.stockQty} left for "${prod.name}"`,
+        );
+      }
+      stockDecrements.set(prod.id, used);
+      const unitPrice = Number(prod.basePrice);
+      lineItems.push({ basePrice: unitPrice, discountPercent: prod.discountPercent, optionsPriceDelta: 0, quantity: item.quantity });
+      itemsSummary.push({
+        productId: prod.id,
+        name: prod.name,
+        quantity: item.quantity,
+        unitPrice,
+        calories: Math.round(Number(prod.calories) * item.quantity),
+        options: [],
+      });
+    }
+    bill = calculateKitchenBill({ kitchen, lineItems });
+    if (req.body.totalAmount == null) computedTotal = bill.totalAmount;
+  }
+
+  const row = await prisma.$transaction(async (tx) => {
+    const created = await tx.coOrder.create({
+      data: {
+        businessId,
+        kitchenId,
+        customerId,
+        status,
+        subtotalAmount: bill.subtotalAmount,
+        discountAmount: bill.discountAmount,
+        gstAmount: bill.gstAmount,
+        deliveryCharge: bill.deliveryCharge,
+        gstMode: bill.gstMode,
+        totalAmount: computedTotal,
+        deliveryAddress: customer.address ?? null,
+        deliveryLocationUrl: customer.locationUrl ?? null,
+        deliverySlot: bill.etaLabel ?? '30-40 mins',
+        paymentMethod: 'COD',
+        itemsSummary,
+      },
+      include: { customer: { select: { fullName: true } } },
+    });
+    await tx.coPayment.create({
+      data: {
+        businessId,
+        kitchenId,
+        orderId: created.id,
+        customerId,
+        method: 'COD',
+        provider: 'COD',
+        status: 'PENDING',
+        amount: computedTotal,
+      },
+    });
+    for (const [pid, qtyUsed] of stockDecrements.entries()) {
+      const prod = await tx.coMeal.findUniqueOrThrow({ where: { id: pid } });
+      const remaining = Math.max(0, prod.stockQty - qtyUsed);
+      await tx.coMeal.update({
+        where: { id: pid },
+        data: { stockQty: remaining, isSoldOut: remaining <= 0 },
+      });
+    }
+    return created;
+  });
+
+  res.status(201).json({
+    success: true,
+    data: {
+      id: row.id,
+      status: row.status,
+      totalAmount: row.totalAmount,
+      itemsSummary: row.itemsSummary ?? [],
+      placedAt: row.placedAt,
+      customerName: row.customer.fullName,
+    },
+  });
+}));
+
+router.patch('/orders/:id', validate({ params: idParams, body: orderStatusSchema }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.coOrder.findFirst({ where: { id: req.params.id, businessId, kitchenId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Order not found');
+
+  const isCancelling = existing.status !== 'CANCELLED' && req.body.status === 'CANCELLED';
+  const row = await prisma.$transaction(async (tx) => {
+    const updated = await tx.coOrder.update({ where: { id: existing.id }, data: { status: req.body.status } });
+    if (isCancelling && Array.isArray(existing.itemsSummary)) {
+      for (const item of existing.itemsSummary) {
+        const qty = Number(item?.quantity || 0);
+        if (qty <= 0) continue;
+        const meal = item.productId
+          ? await tx.coMeal.findFirst({ where: { id: item.productId, businessId } })
+          : await tx.coMeal.findFirst({ where: { businessId, kitchenId, name: item.name } });
+        if (meal) {
+          const nextStock = Math.max(0, Number(meal.stockQty || 0)) + qty;
+          await tx.coMeal.update({
+            where: { id: meal.id },
+            data: { stockQty: nextStock, isSoldOut: nextStock <= 0 },
+          });
+        }
+      }
+    }
+    return updated;
+  });
+
+  // Notify customer when stage changes (DB + background Expo Push)
+  const msg = STATUS_MESSAGES[req.body.status];
+  if (msg && existing.status !== req.body.status) {
+    const bodyText = `${msg[1]} (Order #${existing.id.slice(0, 8)})`;
+    const [, customer] = await Promise.all([
+      prisma.coNotification.create({
+        data: { customerId: existing.customerId, orderId: existing.id, title: msg[0], message: bodyText },
+      }),
+      prisma.csUser.findUnique({ where: { id: existing.customerId }, select: { pushToken: true } }),
+    ]);
+    if (customer?.pushToken) {
+      sendExpoPush(customer.pushToken, { title: msg[0], body: bodyText, data: { orderId: existing.id } });
+    }
+  }
+  res.json({ success: true, data: row });
+}));
+
+// Kitchen Payments Module
+router.get('/payments', wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const method = typeof req.query.method === 'string' && req.query.method ? req.query.method : undefined;
+  const status = typeof req.query.status === 'string' && req.query.status ? req.query.status : undefined;
+
+  const [rows, allForSummary] = await Promise.all([
+    prisma.coPayment.findMany({
+      where: { businessId, kitchenId, ...(method ? { method } : {}), ...(status ? { status } : {}) },
+      include: { order: { select: { id: true, status: true, customer: { select: { fullName: true, phone: true } } } } },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    }),
+    prisma.coPayment.findMany({
+      where: { businessId, kitchenId },
+      select: { method: true, status: true, amount: true },
+    }),
+  ]);
+
+  let onlineCollected = 0;
+  let codCollected = 0;
+  let codPending = 0;
+  for (const p of allForSummary) {
+    const amt = Number(p.amount);
+    if (p.method === 'ONLINE' && p.status === 'PAID') onlineCollected += amt;
+    else if (p.method === 'COD' && p.status === 'PAID') codCollected += amt;
+    else if (p.method === 'COD' && p.status === 'PENDING') codPending += amt;
+  }
+
+  res.json({
+    success: true,
+    data: {
+      summary: { onlineCollected, codCollected, codPending },
+      payments: rows.map((p) => ({
+        id: p.id,
+        orderId: p.orderId,
+        orderStatus: p.order.status,
+        customerName: p.order.customer.fullName,
+        customerPhone: p.order.customer.phone,
+        method: p.method,
+        provider: p.provider,
+        status: p.status,
+        amount: p.amount,
+        transactionRef: p.transactionRef,
+        paidAt: p.paidAt,
+        createdAt: p.createdAt,
+      })),
+    },
+  });
+}));
+
+router.patch('/payments/:id', validate({ params: idParams, body: z.object({ status: z.enum(['PENDING', 'PAID', 'FAILED', 'REFUNDED']) }) }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.coPayment.findFirst({ where: { id: req.params.id, businessId, kitchenId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Payment not found');
+  const row = await prisma.coPayment.update({
+    where: { id: existing.id },
+    data: { status: req.body.status, paidAt: req.body.status === 'PAID' ? new Date() : null },
+  });
+  res.json({ success: true, data: row });
+}));
+
+// Kitchen Settings (address, ETA, discount, GST include/exclude, delivery charge)
+const kitchenSettingsSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  addressLine: z.string().trim().max(300).nullish(),
+  city: z.string().trim().max(100).nullish(),
+  pincode: z.string().trim().max(20).nullish(),
+  phone: z.string().trim().max(30).nullish(),
+  prepTimeMins: z.coerce.number().int().min(10).max(180).optional(),
+  discountPercent: z.coerce.number().min(0).max(95).optional(),
+  gstEnabled: z.boolean().optional(),
+  gstPercent: z.coerce.number().min(0).max(28).optional(),
+  gstMode: z.enum(['INCLUDE', 'EXCLUDE']).optional(),
+  deliveryChargeEnabled: z.boolean().optional(),
+  deliveryChargeAmount: z.coerce.number().min(0).max(500).optional(),
+  freeDeliveryAbove: z.coerce.number().min(0).max(50000).nullish(),
+});
+
+router.get('/settings', wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const k = await prisma.kcKitchen.findFirst({ where: { id: kitchenId, businessId } });
+  if (!k) throw new ApiError(404, 'NOT_FOUND', 'Kitchen not found');
+  res.json({
+    success: true,
+    data: {
+      id: k.id,
+      name: k.name,
+      code: k.code,
+      addressLine: k.addressLine ?? '',
+      city: k.city ?? '',
+      pincode: k.pincode ?? '',
+      phone: k.phone ?? '',
+      prepTimeMins: k.prepTimeMins ?? 30,
+      discountPercent: Number(k.discountPercent ?? 0),
+      gstEnabled: Boolean(k.gstEnabled),
+      gstPercent: Number(k.gstPercent ?? 5),
+      gstMode: k.gstMode === 'INCLUDE' ? 'INCLUDE' : 'EXCLUDE',
+      deliveryChargeEnabled: Boolean(k.deliveryChargeEnabled),
+      deliveryChargeAmount: Number(k.deliveryChargeAmount ?? 0),
+      freeDeliveryAbove: k.freeDeliveryAbove != null ? Number(k.freeDeliveryAbove) : null,
+    },
+  });
+}));
+
+router.patch('/settings', validate({ body: kitchenSettingsSchema }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.kcKitchen.findFirst({ where: { id: kitchenId, businessId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Kitchen not found');
+  const updated = await prisma.kcKitchen.update({ where: { id: existing.id }, data: req.body });
+  res.json({ success: true, data: updated });
+}));
+
+export default router;

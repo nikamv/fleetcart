@@ -1,0 +1,11 @@
+{
+  "name": "@gymfuel/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "exports": "./src/index.js",
+  "dependencies": {
+    "axios": "^1.7.7"
+  }
+}

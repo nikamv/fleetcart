@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "GYMFUEL",
+    "slug": "gymfuel",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0a0a0a",
+    "plugins": [
+      "expo-notifications"
+    ],
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.gymfuel.customer",
+      "adaptiveIcon": {
+        "backgroundColor": "#0a0a0a"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "060b278c-e0ec-4448-9c91-72b180001753"
+      }
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "gymfuel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GYMFUEL - fitness meal planning and cloud kitchen management platform (JavaScript monorepo)",
+  "workspaces": [
+    "apps/api",
+    "apps/owner-web",
+    "apps/kitchen-web",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w apps/api",
+    "dev:owner": "npm run dev -w apps/owner-web",
+    "dev:kitchen": "npm run dev -w apps/kitchen-web",
+    "dev:mobile": "npm run start --prefix apps/customer-mobile",
+    "dev:mobile:tunnel": "npm run start --prefix apps/customer-mobile -- -c --tunnel ngrok",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "db:generate": "npm run prisma:generate -w apps/api",
+    "db:migrate": "npm run prisma:migrate -w apps/api",
+    "db:seed": "npm run db:seed -w apps/api",
+    "db:validate": "npm run prisma:validate -w apps/api"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "allowScripts": {
+    "@prisma/client@6.19.3": true,
+    "bcrypt@5.1.1": true,
+    "prisma@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "esbuild@0.21.5": true
+  }
+}

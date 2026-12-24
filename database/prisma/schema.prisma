@@ -1,0 +1,625 @@
+// GYMFUEL central schema. Prefixes: ow_ owner, kc_ kitchen, cs_ customer, co_ common.
+// Timestamps are stored in UTC; business timezone lives in ow_business_settings.timezone.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OwnerRole {
+  OWNER
+}
+
+enum KitchenStaffRole {
+  KITCHEN_MANAGER
+  KITCHEN_STAFF
+}
+
+enum DietType {
+  VEG
+  NON_VEG
+  EGG
+  VEGAN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PREPARING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum BillingCycle {
+  DAILY
+  WEEKLY
+  MONTHLY
+}
+
+// ---------- Owner ----------
+
+model OwUser {
+  id           String    @id @default(uuid()) @db.Uuid
+  businessId   String    @map("business_id") @db.Uuid
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         OwnerRole @default(OWNER)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business  OwBusiness   @relation(fields: [businessId], references: [id])
+  profile   OwProfile?
+  auditLogs OwAuditLog[]
+
+  @@index([businessId])
+  @@map("ow_users")
+}
+
+model OwProfile {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @unique @map("user_id") @db.Uuid
+  fullName  String   @map("full_name")
+  phone     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user OwUser @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("ow_profiles")
+}
+
+model OwBusiness {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  legalName String?  @map("legal_name")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users             OwUser[]
+  settings          OwBusinessSettings?
+  kitchens          KcKitchen[]
+  staff             KcStaff[]
+  meals             CoMeal[]
+  subscriptionPlans CoSubscriptionPlan[]
+  auditLogs         OwAuditLog[]
+  allergens         CoAllergen[]
+  ingredients       CoIngredient[]
+  recipes           CoRecipe[]
+  mealCategories    CoMealCategory[]
+  dietTemplates     CoDietTemplate[]
+  deliverySlots     CoDeliverySlot[]
+  customers         CsUser[]
+  orders            CoOrder[]
+
+  @@map("ow_businesses")
+}
+
+model OwBusinessSettings {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @unique @map("business_id") @db.Uuid
+  timezone   String   @default("Asia/Kolkata")
+  currency   String   @default("INR") @db.VarChar(3)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business OwBusiness @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@map("ow_business_settings")
+}
+
+model OwAuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String
+  entityType String   @map("entity_type")
+  entityId   String?  @map("entity_id")
+  metadata   Json?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business OwBusiness @relation(fields: [businessId], references: [id])
+  actor    OwUser?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, createdAt])
+  @@map("ow_audit_logs")
+}
+
+// ---------- Kitchen ----------
+
+model KcKitchen {
+  id                    String   @id @default(uuid()) @db.Uuid
+  businessId            String   @map("business_id") @db.Uuid
+  name                  String
+  code                  String
+  addressLine           String?  @map("address_line")
+  city                  String?
+  pincode               String?
+  phone                 String?
+  prepTimeMins          Int      @default(30) @map("prep_time_mins")
+  discountPercent       Decimal  @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  gstEnabled            Boolean  @default(false) @map("gst_enabled")
+  gstPercent            Decimal  @default(5) @map("gst_percent") @db.Decimal(5, 2)
+  gstMode               String   @default("EXCLUDE") @map("gst_mode")
+  deliveryChargeEnabled Boolean  @default(false) @map("delivery_charge_enabled")
+  deliveryChargeAmount  Decimal  @default(0) @map("delivery_charge_amount") @db.Decimal(10, 2)
+  freeDeliveryAbove     Decimal? @map("free_delivery_above") @db.Decimal(10, 2)
+  isActive              Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business     OwBusiness       @relation(fields: [businessId], references: [id])
+  staffAccess  KcStaffKitchen[]
+  mealAvailability KcMealAvailability[]
+  meals        CoMeal[]
+  customers    CsUser[]
+  orders       CoOrder[]
+
+  @@unique([businessId, code])
+  @@index([businessId, isActive])
+  @@map("kc_kitchens")
+}
+
+model KcStaff {
+  id           String           @id @default(uuid()) @db.Uuid
+  businessId   String           @map("business_id") @db.Uuid
+  email        String           @unique
+  passwordHash String           @map("password_hash")
+  fullName     String           @map("full_name")
+  role         KitchenStaffRole @default(KITCHEN_STAFF)
+  isActive     Boolean          @default(true) @map("is_active")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business OwBusiness       @relation(fields: [businessId], references: [id])
+  kitchens KcStaffKitchen[]
+
+  @@index([businessId])
+  @@map("kc_staff")
+}
+
+/// Assignment of staff to kitchens. Only an Owner creates these rows.
+model KcStaffKitchen {
+  id        String   @id @default(uuid()) @db.Uuid
+  staffId   String   @map("staff_id") @db.Uuid
+  kitchenId String   @map("kitchen_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  staff   KcStaff   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  kitchen KcKitchen @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, kitchenId])
+  @@index([kitchenId])
+  @@map("kc_staff_kitchens")
+}
+
+// ---------- Common (minimal, for dashboard counts) ----------
+
+// ---------- Common: catalog ----------
+
+model CoAllergen {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  name       String
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business    OwBusiness           @relation(fields: [businessId], references: [id])
+  ingredients CoIngredientAllergen[]
+
+  @@unique([businessId, name])
+  @@map("co_allergens")
+}
+
+model CoIngredient {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  name       String
+  category   String?
+  dietType   DietType @default(VEG) @map("diet_type")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business    OwBusiness             @relation(fields: [businessId], references: [id])
+  nutrition   CoIngredientNutrition?
+  allergens   CoIngredientAllergen[]
+  recipeUsage CoRecipeIngredient[]
+
+  @@unique([businessId, name])
+  @@index([businessId, isActive])
+  @@map("co_ingredients")
+}
+
+/// Nutrition values are per 100 g (or 100 ml) of the ingredient, entered by the Owner.
+model CoIngredientNutrition {
+  id           String   @id @default(uuid()) @db.Uuid
+  ingredientId String   @unique @map("ingredient_id") @db.Uuid
+  caloriesKcal Decimal  @default(0) @map("calories_kcal") @db.Decimal(10, 2)
+  proteinG     Decimal  @default(0) @map("protein_g") @db.Decimal(10, 2)
+  carbsG       Decimal  @default(0) @map("carbs_g") @db.Decimal(10, 2)
+  fatG         Decimal  @default(0) @map("fat_g") @db.Decimal(10, 2)
+  fiberG       Decimal  @default(0) @map("fiber_g") @db.Decimal(10, 2)
+  sugarG       Decimal  @default(0) @map("sugar_g") @db.Decimal(10, 2)
+  sodiumMg     Decimal  @default(0) @map("sodium_mg") @db.Decimal(10, 2)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  ingredient CoIngredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+
+  @@map("co_ingredient_nutrition")
+}
+
+model CoIngredientAllergen {
+  id           String   @id @default(uuid()) @db.Uuid
+  ingredientId String   @map("ingredient_id") @db.Uuid
+  allergenId   String   @map("allergen_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  ingredient CoIngredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  allergen   CoAllergen   @relation(fields: [allergenId], references: [id], onDelete: Cascade)
+
+  @@unique([ingredientId, allergenId])
+  @@index([allergenId])
+  @@map("co_ingredient_allergens")
+}
+
+model CoRecipe {
+  id           String   @id @default(uuid()) @db.Uuid
+  businessId   String   @map("business_id") @db.Uuid
+  name         String
+  description  String?
+  instructions String?  @db.Text
+  servings     Int      @default(1)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business    OwBusiness           @relation(fields: [businessId], references: [id])
+  ingredients CoRecipeIngredient[]
+  mealRecipes CoMealRecipe[]
+
+  @@unique([businessId, name])
+  @@map("co_recipes")
+}
+
+model CoRecipeIngredient {
+  id           String   @id @default(uuid()) @db.Uuid
+  recipeId     String   @map("recipe_id") @db.Uuid
+  ingredientId String   @map("ingredient_id") @db.Uuid
+  quantityG    Decimal  @map("quantity_g") @db.Decimal(10, 2)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  recipe     CoRecipe     @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  ingredient CoIngredient @relation(fields: [ingredientId], references: [id], onDelete: Restrict)
+
+  @@unique([recipeId, ingredientId])
+  @@index([ingredientId])
+  @@map("co_recipe_ingredients")
+}
+
+model CoMealCategory {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  name       String
+  sortOrder  Int      @default(0) @map("sort_order")
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business OwBusiness @relation(fields: [businessId], references: [id])
+  meals    CoMeal[]
+
+  @@unique([businessId, name])
+  @@map("co_meal_categories")
+}
+
+model CoMeal {
+  id          String   @id @default(uuid()) @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  kitchenId   String?  @map("kitchen_id") @db.Uuid
+  categoryId  String?  @map("category_id") @db.Uuid
+  name        String
+  description String?
+  dietType        DietType @default(VEG) @map("diet_type")
+  basePrice       Decimal  @default(0) @map("base_price") @db.Decimal(12, 2)
+  discountPercent Decimal  @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  calories        Decimal  @default(0) @db.Decimal(10, 2)
+  proteinG    Decimal  @default(0) @map("protein_g") @db.Decimal(10, 2)
+  carbsG      Decimal  @default(0) @map("carbs_g") @db.Decimal(10, 2)
+  fatG        Decimal  @default(0) @map("fat_g") @db.Decimal(10, 2)
+  stockQty    Int      @default(20) @map("stock_qty")
+  isSoldOut   Boolean  @default(false) @map("is_sold_out")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business            OwBusiness                  @relation(fields: [businessId], references: [id])
+  kitchen             KcKitchen?                  @relation(fields: [kitchenId], references: [id], onDelete: SetNull)
+  category            CoMealCategory?             @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  recipes             CoMealRecipe[]
+  variants            CoMealVariant[]
+  customizationGroups CoMealCustomizationGroup[]
+  availability        KcMealAvailability[]
+
+  @@unique([businessId, name])
+  @@index([businessId, isActive])
+  @@index([kitchenId])
+  @@index([categoryId])
+  @@map("co_meals")
+}
+
+model CoMealRecipe {
+  id        String   @id @default(uuid()) @db.Uuid
+  mealId    String   @map("meal_id") @db.Uuid
+  recipeId  String   @map("recipe_id") @db.Uuid
+  servings  Decimal  @default(1) @db.Decimal(6, 2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  meal   CoMeal   @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  recipe CoRecipe @relation(fields: [recipeId], references: [id], onDelete: Restrict)
+
+  @@unique([mealId, recipeId])
+  @@index([recipeId])
+  @@map("co_meal_recipes")
+}
+
+model CoMealVariant {
+  id                String   @id @default(uuid()) @db.Uuid
+  mealId            String   @map("meal_id") @db.Uuid
+  name              String
+  portionMultiplier Decimal  @default(1) @map("portion_multiplier") @db.Decimal(5, 2)
+  price             Decimal  @db.Decimal(12, 2)
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  meal CoMeal @relation(fields: [mealId], references: [id], onDelete: Cascade)
+
+  @@index([mealId])
+  @@map("co_meal_variants")
+}
+
+model CoMealCustomizationGroup {
+  id        String   @id @default(uuid()) @db.Uuid
+  mealId    String   @map("meal_id") @db.Uuid
+  name      String
+  isRequired Boolean @default(false) @map("is_required")
+  maxSelect Int      @default(1) @map("max_select")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  meal    CoMeal                      @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  options CoMealCustomizationOption[]
+
+  @@index([mealId])
+  @@map("co_meal_customization_groups")
+}
+
+model CoMealCustomizationOption {
+  id         String   @id @default(uuid()) @db.Uuid
+  groupId    String   @map("group_id") @db.Uuid
+  name       String
+  priceDelta Decimal  @default(0) @map("price_delta") @db.Decimal(12, 2)
+  calories   Decimal  @default(0) @db.Decimal(10, 2)
+  proteinG   Decimal  @default(0) @map("protein_g") @db.Decimal(10, 2)
+  carbsG     Decimal  @default(0) @map("carbs_g") @db.Decimal(10, 2)
+  fatG       Decimal  @default(0) @map("fat_g") @db.Decimal(10, 2)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  group CoMealCustomizationGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([groupId])
+  @@map("co_meal_customization_options")
+}
+
+/// Which meals a given kitchen can serve. Controlled by the Owner.
+model KcMealAvailability {
+  id          String   @id @default(uuid()) @db.Uuid
+  kitchenId   String   @map("kitchen_id") @db.Uuid
+  mealId      String   @map("meal_id") @db.Uuid
+  isAvailable Boolean  @default(true) @map("is_available")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  kitchen KcKitchen @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
+  meal    CoMeal    @relation(fields: [mealId], references: [id], onDelete: Cascade)
+
+  @@unique([kitchenId, mealId])
+  @@index([mealId])
+  @@map("kc_meal_availability")
+}
+
+model CoDietTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  businessId  String   @map("business_id") @db.Uuid
+  name        String
+  goal        String?
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business OwBusiness         @relation(fields: [businessId], references: [id])
+  target   CoNutritionTarget?
+
+  @@unique([businessId, name])
+  @@map("co_diet_templates")
+}
+
+/// Estimated daily targets for a diet template (not a medical prescription).
+model CoNutritionTarget {
+  id             String   @id @default(uuid()) @db.Uuid
+  dietTemplateId String   @unique @map("diet_template_id") @db.Uuid
+  caloriesKcal   Int      @map("calories_kcal")
+  proteinG       Int      @map("protein_g")
+  carbsG         Int      @map("carbs_g")
+  fatG           Int      @map("fat_g")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  dietTemplate CoDietTemplate @relation(fields: [dietTemplateId], references: [id], onDelete: Cascade)
+
+  @@map("co_nutrition_targets")
+}
+
+model CoSubscriptionPlan {
+  id           String       @id @default(uuid()) @db.Uuid
+  businessId   String       @map("business_id") @db.Uuid
+  name         String
+  description  String?
+  billingCycle BillingCycle @map("billing_cycle")
+  durationDays Int          @default(1) @map("duration_days")
+  mealsPerDay  Int          @default(1) @map("meals_per_day")
+  price        Decimal      @db.Decimal(12, 2)
+  isActive     Boolean      @default(true) @map("is_active")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business OwBusiness @relation(fields: [businessId], references: [id])
+
+  @@index([businessId, isActive])
+  @@map("co_subscription_plans")
+}
+
+model CoDeliverySlot {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @map("business_id") @db.Uuid
+  name       String
+  startTime  String   @map("start_time") @db.VarChar(5)
+  endTime    String   @map("end_time") @db.VarChar(5)
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business OwBusiness @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@map("co_delivery_slots")
+}
+
+// ---------- Customer / orders (minimal; populated by Phase 3 customer app) ----------
+
+model CsUser {
+  id            String   @id @default(uuid()) @db.Uuid
+  businessId    String   @map("business_id") @db.Uuid
+  kitchenId     String?  @map("kitchen_id") @db.Uuid
+  email         String   @unique
+  passwordHash  String?  @map("password_hash")
+  fullName      String   @map("full_name")
+  phone         String?
+  goal          String?
+  dailyCalories Int?     @map("daily_calories")
+  address       String?
+  locationUrl   String?  @map("location_url")
+  pushToken     String?  @map("push_token")
+  notes         String?
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business      OwBusiness       @relation(fields: [businessId], references: [id])
+  kitchen       KcKitchen?       @relation(fields: [kitchenId], references: [id], onDelete: SetNull)
+  orders        CoOrder[]
+  notifications CoNotification[]
+
+  @@index([businessId])
+  @@index([kitchenId])
+  @@map("cs_users")
+}
+
+model CoOrder {
+  id              String      @id @default(uuid()) @db.Uuid
+  businessId      String      @map("business_id") @db.Uuid
+  kitchenId       String      @map("kitchen_id") @db.Uuid
+  customerId      String      @map("customer_id") @db.Uuid
+  status              OrderStatus @default(PENDING)
+  subtotalAmount      Decimal     @default(0) @map("subtotal_amount") @db.Decimal(12, 2)
+  discountAmount      Decimal     @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  gstAmount           Decimal     @default(0) @map("gst_amount") @db.Decimal(12, 2)
+  deliveryCharge      Decimal     @default(0) @map("delivery_charge") @db.Decimal(10, 2)
+  gstMode             String      @default("EXCLUDE") @map("gst_mode")
+  totalAmount         Decimal     @map("total_amount") @db.Decimal(12, 2)
+  deliveryAddress     String?     @map("delivery_address")
+  deliveryLocationUrl String?     @map("delivery_location_url")
+  deliverySlot        String?     @map("delivery_slot")
+  paymentMethod       String?     @map("payment_method")
+  itemsSummary        Json?       @map("items_summary")
+  placedAt            DateTime    @default(now()) @map("placed_at") @db.Timestamptz(6)
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business OwBusiness @relation(fields: [businessId], references: [id])
+  kitchen  KcKitchen  @relation(fields: [kitchenId], references: [id])
+  customer CsUser     @relation(fields: [customerId], references: [id])
+  payment  CoPayment?
+
+  @@index([businessId, status])
+  @@index([kitchenId])
+  @@index([customerId])
+  @@map("co_orders")
+}
+
+enum PaymentMethod {
+  COD
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model CoPayment {
+  id             String        @id @default(uuid()) @db.Uuid
+  businessId     String        @map("business_id") @db.Uuid
+  kitchenId      String        @map("kitchen_id") @db.Uuid
+  orderId        String        @unique @map("order_id") @db.Uuid
+  customerId     String        @map("customer_id") @db.Uuid
+  method         PaymentMethod @default(COD)
+  provider       String        @default("COD")
+  status         PaymentStatus @default(PENDING)
+  amount         Decimal       @db.Decimal(12, 2)
+  transactionRef String?       @map("transaction_ref")
+  paidAt         DateTime?     @map("paid_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  order CoOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, status])
+  @@index([kitchenId, method, status])
+  @@index([customerId])
+  @@map("co_payments")
+}
+
+model CoNotification {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  orderId    String?  @map("order_id") @db.Uuid
+  title      String
+  message    String
+  isRead     Boolean  @default(false) @map("is_read")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer CsUser @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([customerId, isRead])
+  @@map("co_notifications")
+}
