@@ -14,13 +14,25 @@ import WalletScreen from './src/screens/WalletScreen';
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
 
+const NavTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: COLORS.bg,
+    card: COLORS.surface,
+    text: COLORS.text,
+    border: COLORS.border,
+    primary: COLORS.brand,
+  },
+};
+
 function MainTabs() {
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerStyle: { backgroundColor: COLORS.surface },
         headerTintColor: '#fff',
-        tabBarStyle: { backgroundColor: COLORS.surface, borderTopColor: COLORS.border },
+        tabBarStyle: { backgroundColor: '#000', borderTopColor: COLORS.border },
         tabBarActiveTintColor: COLORS.brand,
         tabBarInactiveTintColor: COLORS.muted,
         tabBarIcon: ({ color, size }) => {
@@ -62,7 +74,7 @@ function RootNavigator() {
 export default function App() {
   return (
     <AuthProvider>
-      <NavigationContainer theme={{ ...DarkTheme, colors: { ...DarkTheme.colors, background: COLORS.bg } }}>
+      <NavigationContainer theme={NavTheme}>
         <StatusBar style="light" />
         <RootNavigator />
       </NavigationContainer>

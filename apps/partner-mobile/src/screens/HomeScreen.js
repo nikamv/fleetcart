@@ -156,7 +156,7 @@ export default function HomeScreen() {
           )}
         </View>
         <View style={styles.switchCol}>
-          <Text style={[styles.statusLbl, { color: user?.isOnline ? COLORS.brand : COLORS.muted }]}>
+          <Text style={[styles.statusLbl, { color: user?.isOnline ? COLORS.success : COLORS.muted }]}>
             {user?.isOnline ? 'ONLINE' : 'OFFLINE'}
           </Text>
           <Switch value={!!user?.isOnline} onValueChange={toggleDuty} trackColor={{ true: COLORS.brandDark, false: '#3f3f46' }} />

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../lib/auth';
 import { COLORS } from '../lib/theme';
 
@@ -24,8 +25,13 @@ export default function LoginScreen({ navigation }) {
 
   return (
     <View style={styles.root}>
-      <Text style={styles.brand}>FLEET<Text style={{ color: COLORS.brand }}>CART</Text></Text>
-      <Text style={styles.sub}>Delivery Partner App</Text>
+      <View style={styles.hero}>
+        <View style={styles.logoCircle}>
+          <Ionicons name="bicycle" size={32} color={COLORS.brand} />
+        </View>
+        <Text style={styles.brand}>FLEET<Text style={{ color: COLORS.brand }}>CART</Text></Text>
+        <Text style={styles.sub}>Delivery Partner · Fast &amp; Reliable</Text>
+      </View>
 
       <View style={styles.card}>
         <TextInput
@@ -59,8 +65,20 @@ export default function LoginScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: COLORS.bg, justifyContent: 'center', padding: 24 },
+  hero: { alignItems: 'center', marginBottom: 24 },
+  logoCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(249, 115, 22, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(249, 115, 22, 0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
   brand: { color: '#fff', fontSize: 32, fontWeight: '900', textAlign: 'center', letterSpacing: 1 },
-  sub: { color: COLORS.muted, textAlign: 'center', marginTop: 4, marginBottom: 28, fontSize: 14 },
+  sub: { color: COLORS.muted, textAlign: 'center', marginTop: 4, fontSize: 13 },
   card: { backgroundColor: COLORS.surface, borderRadius: 16, padding: 18, gap: 12, borderWidth: 1, borderColor: COLORS.border },
   input: { backgroundColor: COLORS.bg, color: '#fff', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12, borderWidth: 1, borderColor: COLORS.border },
   err: { color: COLORS.danger, fontSize: 13 },

@@ -59,7 +59,7 @@ export default function WalletScreen() {
             <Text style={styles.tripAddr}>{t.order?.deliveryAddress || '-'}</Text>
             <View style={styles.rowBetween}>
               <Text style={styles.tripDate}>{new Date(t.createdAt).toLocaleString()}</Text>
-              <Text style={[styles.tripStatus, { color: t.status === 'PAID' ? COLORS.brand : COLORS.amber }]}>{t.status}</Text>
+              <Text style={[styles.tripStatus, { color: t.status === 'PAID' ? COLORS.success : COLORS.amber }]}>{t.status}</Text>
             </View>
           </View>
         ))

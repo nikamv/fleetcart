@@ -1,12 +1,15 @@
+// FleetCart Partner App Theme: Vibrant Amber-Orange & Obsidian Dark (matches Customer App)
 export const COLORS = {
   bg: '#09090b',
   surface: '#141418',
+  surfaceAlt: '#1e1e24',
   border: '#27272a',
   text: '#f4f4f5',
   muted: '#a1a1aa',
-  brand: '#10b981',
-  brandDark: '#059669',
-  amber: '#f59e0b',
+  brand: '#f97316',
+  brandDark: '#ea580c',
+  success: '#10b981',
   danger: '#ef4444',
+  amber: '#f59e0b',
   sky: '#38bdf8',
 };
