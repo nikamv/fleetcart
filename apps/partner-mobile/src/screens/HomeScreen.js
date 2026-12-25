@@ -147,7 +147,12 @@ export default function HomeScreen() {
             {user?.vehicleType || 'Bike'}{user?.vehicleNumber ? ` · ${user.vehicleNumber}` : ''}
           </Text>
           {!user?.isApproved && (
-            <Text style={styles.pendingTxt}>Pending Owner Approval</Text>
+            <View style={{ marginTop: 6, gap: 6 }}>
+              <Text style={styles.pendingTxt}>Pending Super Admin Approval</Text>
+              <Pressable onPress={() => refreshProfile().catch(() => {})} style={styles.refreshBtn}>
+                <Text style={styles.refreshBtnTxt}>Refresh Status</Text>
+              </Pressable>
+            </View>
           )}
         </View>
         <View style={styles.switchCol}>
@@ -265,7 +270,9 @@ const styles = StyleSheet.create({
   dutyCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: COLORS.surface, borderRadius: 14, padding: 16, borderWidth: 1, borderColor: COLORS.border },
   name: { color: '#fff', fontSize: 17, fontWeight: '800' },
   sub: { color: COLORS.muted, fontSize: 12, marginTop: 2 },
-  pendingTxt: { color: COLORS.amber, fontSize: 12, fontWeight: '700', marginTop: 4 },
+  pendingTxt: { color: COLORS.amber, fontSize: 12, fontWeight: '700' },
+  refreshBtn: { alignSelf: 'flex-start', borderRadius: 8, borderWidth: 1, borderColor: COLORS.amber, paddingHorizontal: 10, paddingVertical: 4 },
+  refreshBtnTxt: { color: COLORS.amber, fontSize: 11, fontWeight: '700' },
   switchCol: { alignItems: 'center', gap: 4 },
   statusLbl: { fontSize: 11, fontWeight: '800' },
   err: { color: COLORS.danger, fontSize: 13, backgroundColor: 'rgba(239,68,68,0.1)', padding: 10, borderRadius: 10 },

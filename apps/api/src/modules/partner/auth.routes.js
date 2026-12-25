@@ -11,9 +11,11 @@ const registerSchema = z.object({
   fullName: z.string().trim().min(2, 'Name must be at least 2 characters').max(120),
   email: emailSchema,
   password: passwordSchema,
-  phone: z.string().trim().max(30).nullish(),
-  vehicleType: z.string().trim().max(40).optional(),
-  vehicleNumber: z.string().trim().max(30).optional(),
+  phone: z.string().trim().min(7, 'Enter a valid phone number').max(30),
+  vehicleType: z.string().trim().min(2, 'Select vehicle type').max(40).default('Bike'),
+  vehicleNumber: z.string().trim().min(4, 'Enter vehicle number').max(30),
+  licenseNumber: z.string().trim().max(40).optional(),
+  acceptedTerms: z.literal(true, { errorMap: () => ({ message: 'You must accept the Terms & Conditions' }) }),
 });
 
 router.post('/register', validate({ body: registerSchema }), wrap(async (req, res) => {

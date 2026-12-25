@@ -1,10 +1,18 @@
 import axios from 'axios';
+import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+function resolveBaseUrl() {
+  const hostUri = Constants.expoConfig?.hostUri ?? Constants.manifest2?.extra?.expoGo?.debuggerHost;
+  const host = typeof hostUri === 'string' ? hostUri.split(':')[0] : '';
+  if (host && !host.includes('exp.direct') && !host.includes('ngrok')) {
+    return `http://${host}:4000/api/v1`;
+  }
+  return process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000/api/v1';
+}
 
 export const api = axios.create({
-  baseURL: BASE_URL,
+  baseURL: resolveBaseUrl(),
   timeout: 15000,
 });
 

@@ -181,10 +181,22 @@ router.post('/accounts/payouts', validate({ body: payoutSchema }), wrap(async (r
 
 router.get('/partners', wrap(async (req, res) => {
   const { businessId } = req.auth;
-  const { skip, take, meta } = parsePagination(req.query);
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const { skip, take, meta } = parsePagination(req.query, 50);
+  const where = {
+    businessId,
+    ...(q ? {
+      OR: [
+        { fullName: { contains: q, mode: 'insensitive' } },
+        { email: { contains: q, mode: 'insensitive' } },
+        { phone: { contains: q, mode: 'insensitive' } },
+        { vehicleNumber: { contains: q, mode: 'insensitive' } },
+      ],
+    } : {}),
+  };
   const [rows, total] = await Promise.all([
     prisma.deliveryPartner.findMany({
-      where: { businessId },
+      where,
       select: {
         id: true,
         email: true,
@@ -196,6 +208,8 @@ router.get('/partners', wrap(async (req, res) => {
         isBusy: true,
         vehicleType: true,
         vehicleNumber: true,
+        licenseNumber: true,
+        acceptedTermsAt: true,
         lastLocationAt: true,
         createdAt: true,
       },
@@ -203,7 +217,7 @@ router.get('/partners', wrap(async (req, res) => {
       skip,
       take,
     }),
-    prisma.deliveryPartner.count({ where: { businessId } }),
+    prisma.deliveryPartner.count({ where }),
   ]);
   res.json({ success: true, data: rows, pagination: meta(total) });
 }));

@@ -36,10 +36,15 @@ export function toPublicPartner(p) {
     currentLng: p.currentLng,
     vehicleType: p.vehicleType,
     vehicleNumber: p.vehicleNumber,
+    licenseNumber: p.licenseNumber,
+    acceptedTermsAt: p.acceptedTermsAt,
   };
 }
 
-export async function registerPartner({ fullName, email, password, phone, vehicleType, vehicleNumber }) {
+export async function registerPartner({ fullName, email, password, phone, vehicleType, vehicleNumber, licenseNumber, acceptedTerms }) {
+  if (!acceptedTerms) {
+    throw new ApiError(400, 'TERMS_REQUIRED', 'You must accept the Terms & Conditions');
+  }
   const normEmail = email.trim().toLowerCase();
   const existing = await prisma.deliveryPartner.findUnique({ where: { email: normEmail } });
   if (existing) {
@@ -59,6 +64,8 @@ export async function registerPartner({ fullName, email, password, phone, vehicl
       phone: phone || null,
       vehicleType: vehicleType || 'Bike',
       vehicleNumber: vehicleNumber || null,
+      licenseNumber: licenseNumber || null,
+      acceptedTermsAt: new Date(),
       isApproved: false,
       isActive: true,
     },

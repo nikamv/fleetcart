@@ -7,6 +7,7 @@ import PlaceholderPage from './pages/PlaceholderPage.jsx';
 import BusinessSettingsPage from './pages/BusinessSettingsPage.jsx';
 import ResourceRoute from './pages/ResourceRoute.jsx';
 import AccountsPage from './pages/AccountsPage.jsx';
+import PartnersPage from './pages/PartnersPage.jsx';
 import { CustomersPage, OrdersPage } from './pages/ListPages.jsx';
 
 export default function App() {
@@ -19,6 +20,7 @@ export default function App() {
           <Route path="/branches" element={<ResourceRoute name="branches" />} />
           <Route path="/branch-staff" element={<ResourceRoute name="branch-staff" />} />
           <Route path="/accounts" element={<AccountsPage />} />
+          <Route path="/partners" element={<PartnersPage />} />
           <Route path="/ads" element={<ResourceRoute name="ads" />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/orders" element={<OrdersPage />} />
