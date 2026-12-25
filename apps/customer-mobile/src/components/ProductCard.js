@@ -86,7 +86,7 @@ export default function ProductCard({ item, orderType = 'B2C', onCustomize, onQu
               <Text style={styles.meta} numberOfLines={1}>{attrs.join(' · ')}</Text>
             ) : Number(item.calories) > 0 ? (
               <Text style={styles.meta}>{Number(item.calories)} kcal · {Number(item.proteinG)}g Protein</Text>
-            ) : !!item.description ? (
+            ) : item.description ? (
               <Text style={styles.meta} numberOfLines={1}>{item.description}</Text>
             ) : null}
             {orderType === 'B2B' && (

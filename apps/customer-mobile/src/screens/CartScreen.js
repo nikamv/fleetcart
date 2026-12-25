@@ -49,7 +49,7 @@ export default function CartScreen({ navigation }) {
         if (active) setQuoting(false);
       });
     return () => { active = false; };
-  }, [items, orderType, user?.locationUrl]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items, orderType, user?.locationUrl]);
 
   const payableTotal = quote ? Number(quote.totalAmount) : totalPrice;
   const etaLabel = quote?.etaLabel ?? '25-35 mins';
