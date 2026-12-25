@@ -18,7 +18,7 @@ export default function Sidebar({ open, onClose }) {
         }`}
       >
         <div className="mb-6 px-3 text-xl font-bold tracking-wide text-white">
-          GYM<span className="text-brand-500">FUEL</span>
+          FLEET<span className="text-brand-500">CART</span>
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto">
           {NAV_ITEMS.map(({ label, path, icon: Icon }) => (

@@ -28,7 +28,7 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center p-4">
       <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-sm space-y-4 rounded-xl border border-slate-200 bg-surface p-6">
         <div>
-          <h1 className="text-xl font-bold">GYM<span className="text-brand-500">FUEL</span> Kitchen</h1>
+          <h1 className="text-xl font-bold">FLEET<span className="text-brand-500">CART</span> Branch</h1>
           <p className="mt-1 text-xs text-slate-500">Sign in with credentials created by the Owner.</p>
         </div>
         <FormField label="Email" htmlFor="email" error={errors.email?.message}>

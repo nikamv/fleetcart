@@ -16,7 +16,7 @@ export default function Header({ title, onMenuClick }) {
         <button className="rounded p-2 hover:bg-slate-100 lg:hidden" onClick={onMenuClick} aria-label="Open menu">
           <Menu size={20} />
         </button>
-        <span className="hidden text-lg font-bold sm:inline">GYM<span className="text-brand-500">FUEL</span></span>
+        <span className="hidden text-lg font-bold sm:inline">FLEET<span className="text-brand-500">CART</span></span>
         <span className="hidden text-slate-300 sm:inline">/</span>
         <h1 className="text-lg font-semibold">{title}</h1>
       </div>

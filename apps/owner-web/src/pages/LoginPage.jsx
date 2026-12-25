@@ -27,7 +27,7 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <form onSubmit={handleSubmit(onSubmit)} className="w-full max-w-sm space-y-4 rounded-xl border border-slate-200 bg-surface p-6">
-        <h1 className="text-xl font-bold">GYM<span className="text-brand-500">FUEL</span> Owner</h1>
+        <h1 className="text-xl font-bold">FLEET<span className="text-brand-500">CART</span> Owner</h1>
         <FormField label="Email" htmlFor="email" error={errors.email?.message}>
           <TextInput id="email" type="email" autoComplete="username" invalid={!!errors.email} {...register('email')} />
         </FormField>

@@ -104,7 +104,7 @@ export default function LoginScreen({ navigation }) {
             <Ionicons name="flame" size={32} color={COLORS.brand} />
           </Animated.View>
           <Text style={styles.brand}>
-            GYM<Text style={{ color: COLORS.brand }}>FUEL</Text>
+            FLEET<Text style={{ color: COLORS.brand }}>CART</Text>
           </Text>
           <Text style={styles.sub}>Fresh high-protein meals · Delivered fast</Text>
         </Animated.View>

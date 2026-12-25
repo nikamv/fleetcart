@@ -38,7 +38,7 @@ export async function sendOtpEmail({ to, otp, purpose }) {
   const html = `
     <div style="font-family:Arial,sans-serif;background:#0a0a0a;color:#f5f5f5;padding:32px;border-radius:12px;max-width:480px;margin:0 auto;">
       <div style="font-size:22px;font-weight:800;letter-spacing:0.5px;margin-bottom:16px;">
-        GYM<span style="color:#10b981;">FUEL</span>
+        FLEET<span style="color:#10b981;">CART</span>
       </div>
       <h2 style="margin:0 0 8px;font-size:18px;color:#ffffff;">${title}</h2>
       <p style="margin:0 0 20px;font-size:14px;color:#a3a3a3;line-height:1.5;">${subtitle}</p>
