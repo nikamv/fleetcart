@@ -124,6 +124,22 @@ router.get('/ads', wrap(async (req, res) => {
   res.json({ success: true, data: rows });
 }));
 
+// Distinct product types actually available in active products
+router.get('/product-types', wrap(async (req, res) => {
+  const rows = await prisma.coMeal.findMany({
+    where: {
+      businessId: req.auth.businessId,
+      isActive: true,
+      isB2BOnly: false,
+      OR: [{ kitchenId: null }, { kitchen: { isActive: true, supportsB2C: true } }],
+    },
+    select: { productType: true },
+    distinct: ['productType'],
+  });
+  const types = rows.map((r) => r.productType).filter(Boolean);
+  res.json({ success: true, data: types });
+}));
+
 // Paginated marketplace search across products & branches (supports B2C, B2B, COMBO, trending, offers)
 router.get('/products', wrap(async (req, res) => {
   const { skip, take, meta } = parsePagination(req.query, 30);

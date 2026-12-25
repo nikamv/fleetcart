@@ -8,11 +8,10 @@ import { COLORS } from '../lib/theme';
 import ProductCard from '../components/ProductCard';
 import ProductCustomizerModal from '../components/ProductCustomizerModal';
 
-const TYPE_TABS = ['ALL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'GROCERY', 'COMBO'];
-
 export default function MenuScreen({ navigation }) {
   const { addItem, itemCount, totalPrice } = useCart();
   const [products, setProducts] = useState([]);
+  const [typeTabs, setTypeTabs] = useState(['ALL']);
   const [search, setSearch] = useState('');
   const [typeTab, setTypeTab] = useState('ALL');
   const [loading, setLoading] = useState(true);
@@ -27,8 +26,13 @@ export default function MenuScreen({ navigation }) {
         type: typeTab === 'ALL' ? 'B2C' : typeTab,
         ...(search.trim() ? { q: search.trim() } : {}),
       };
-      const res = await api.get('/customer/products', { params });
+      const [res, typesRes] = await Promise.all([
+        api.get('/customer/products', { params }),
+        api.get('/customer/product-types').catch(() => ({ data: { data: [] } })),
+      ]);
       setProducts(res.data.data ?? []);
+      const avail = Array.isArray(typesRes.data?.data) ? typesRes.data.data : [];
+      setTypeTabs(['ALL', ...avail]);
     } catch (e) {
       setError(e.userMessage ?? 'Could not load products');
     } finally {
@@ -57,7 +61,7 @@ export default function MenuScreen({ navigation }) {
           />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
-          {TYPE_TABS.map((t) => (
+          {typeTabs.map((t) => (
             <Pressable key={t} onPress={() => setTypeTab(t)} style={[styles.tabPill, typeTab === t && styles.tabPillOn]}>
               <Text style={[styles.tabTxt, typeTab === t && { color: '#fff' }]}>{t.replaceAll('_', ' ')}</Text>
             </Pressable>

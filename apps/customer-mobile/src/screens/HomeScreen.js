@@ -8,7 +8,6 @@ import { COLORS } from '../lib/theme';
 import ProductCard from '../components/ProductCard';
 import ProductCustomizerModal from '../components/ProductCustomizerModal';
 
-const FILTERS = ['All', 'Food', 'Cafe', 'Pizza', 'Snacks', 'Hotel', 'Grocery', 'Diet'];
 const AD_WIDTH = Dimensions.get('window').width - 32;
 
 export default function HomeScreen({ navigation }) {
@@ -83,14 +82,16 @@ export default function HomeScreen({ navigation }) {
     return products.filter((p) => (p.isCombo || p.productType === 'COMBO') && !p.isSoldOut && Number(p.stockQty ?? 0) > 0).slice(0, 6);
   }, [products]);
 
+  const availableFilters = useMemo(() => {
+    const types = [...new Set(products.map((p) => p.productType).filter(Boolean))];
+    return ['All', ...types];
+  }, [products]);
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
       if (q && !p.name.toLowerCase().includes(q) && !(p.kitchen?.name ?? '').toLowerCase().includes(q) && !(p.category?.name ?? '').toLowerCase().includes(q)) return false;
-      if (filter !== 'All') {
-        const want = filter.toUpperCase();
-        if (p.productType !== want && !(p.category?.name ?? '').toUpperCase().includes(want)) return false;
-      }
+      if (filter !== 'All' && p.productType !== filter) return false;
       return true;
     });
   }, [products, filter, search]);
@@ -277,11 +278,11 @@ export default function HomeScreen({ navigation }) {
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-            {FILTERS.map((f) => {
+            {availableFilters.map((f) => {
               const on = f === filter;
               return (
                 <Pressable key={f} onPress={() => setFilter(f)} style={[styles.filterPill, on && styles.filterPillOn]}>
-                  <Text style={[styles.filterText, on && styles.filterTextOn]}>{f}</Text>
+                  <Text style={[styles.filterText, on && styles.filterTextOn]}>{f.replaceAll('_', ' ')}</Text>
                 </Pressable>
               );
             })}
