@@ -124,6 +124,57 @@ function Rows({ field, prefix, ctx }) {
   );
 }
 
+function ImageUploadField({ field, value, onChange, error }) {
+  const [uploading, setUploading] = useState(false);
+  const [uploadErr, setUploadErr] = useState('');
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setUploadErr('');
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const resp = await api.post('/uploads/image', { dataUrl, filename: file.name });
+      onChange(resp.data.data.url);
+    } catch (err) {
+      setUploadErr(err.userMessage ?? 'Image upload failed');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="cursor-pointer rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-800 hover:bg-slate-100">
+          {uploading ? 'Uploading...' : value ? 'Change Image' : 'Select Branch Image'}
+          <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={handleFile} />
+        </label>
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange('')}
+            className="text-xs text-red-400 hover:text-red-300"
+          >
+            Remove
+          </button>
+        )}
+      </div>
+      {value && (
+        <img src={value} alt={field.label} className="h-24 w-24 rounded-lg border border-slate-200 object-cover" />
+      )}
+      {(uploadErr || error) && <p className="text-xs text-red-400">{uploadErr || error}</p>}
+    </div>
+  );
+}
+
 function getError(errors, name) {
   return name.split('.').reduce((acc, k) => acc?.[k], errors)?.message;
 }
@@ -175,8 +226,23 @@ function FieldRenderer({ field, prefix = '', ctx }) {
   if (field.type === 'checkbox') {
     return (
       <label className="flex items-center gap-2 self-end pb-2 text-sm text-slate-700">
-        <input type="checkbox" className="h-4 w-4 accent-emerald-500" {...register(name)} /> {field.label}
+        <input type="checkbox" className="h-4 w-4 accent-brand-500" {...register(name)} /> {field.label}
       </label>
+    );
+  }
+  if (field.type === 'imageUpload') {
+    return (
+      <div className="col-span-full">
+        <FormField label={`${field.label}${field.required ? ' *' : ''}`} htmlFor={name} error={error} help={field.help}>
+          <Controller
+            control={control}
+            name={name}
+            render={({ field: { value, onChange } }) => (
+              <ImageUploadField field={field} value={value} onChange={onChange} error={error} />
+            )}
+          />
+        </FormField>
+      </div>
     );
   }
 

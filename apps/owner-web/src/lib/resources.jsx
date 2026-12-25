@@ -37,7 +37,7 @@ export const RESOURCES = {
       { name: 'addressLine', label: 'Address', type: 'text' },
       { name: 'city', label: 'City', type: 'text' },
       { name: 'phone', label: 'Phone', type: 'text' },
-      { name: 'imageUrl', label: 'Branch image URL', type: 'text' },
+      { name: 'imageUrl', label: 'Branch image', type: 'imageUpload' },
       { name: 'supportsB2C', label: 'Supports B2C retail orders', type: 'checkbox', default: true },
       { name: 'supportsB2B', label: 'Supports B2B bulk orders', type: 'checkbox', default: true },
       active,
