@@ -1,4 +1,4 @@
-# GYMFUEL
+# fleetcart
 
 Fitness-focused meal planning and cloud kitchen platform. JavaScript only (no TypeScript). npm-workspaces monorepo.
 
