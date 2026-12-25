@@ -32,6 +32,9 @@ export function toPayload(fields, values, isEdit) {
       case 'password':
         if (v) out[f.name] = v;
         break;
+      case 'datetime-local':
+        out[f.name] = v ? new Date(v).toISOString() : undefined;
+        break;
       default:
         out[f.name] = v === '' || v == null ? (f.required ? '' : null) : v;
     }
@@ -50,6 +53,15 @@ export function buildDefaults(fields, source = {}) {
       case 'rows': out[f.name] = (v ?? f.initialRows ?? []).map((r) => buildDefaults(f.fields, r)); break;
       case 'checkbox': out[f.name] = v ?? f.default ?? false; break;
       case 'multiselect': out[f.name] = v ?? []; break;
+      case 'datetime-local': {
+        if (!v) { out[f.name] = ''; break; }
+        const dt = new Date(v);
+        const pad = (n) => String(n).padStart(2, '0');
+        out[f.name] = Number.isNaN(dt.getTime())
+          ? ''
+          : `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+        break;
+      }
       default: out[f.name] = v == null ? (f.default ?? '') : String(v);
     }
   }
@@ -330,7 +342,7 @@ function FieldRenderer({ field, prefix = '', ctx }) {
     input = (
       <TextInput
         id={name}
-        type={field.type === 'number' ? 'number' : field.type === 'password' ? 'password' : field.type === 'email' ? 'email' : 'text'}
+        type={field.type === 'number' ? 'number' : field.type === 'password' ? 'password' : field.type === 'email' ? 'email' : field.type === 'datetime-local' ? 'datetime-local' : 'text'}
         step={field.step ?? (field.type === 'number' ? 'any' : undefined)}
         placeholder={field.placeholder}
         autoComplete={field.type === 'password' ? 'new-password' : undefined}

@@ -19,6 +19,7 @@ export default function App() {
           <Route path="/branches" element={<ResourceRoute name="branches" />} />
           <Route path="/branch-staff" element={<ResourceRoute name="branch-staff" />} />
           <Route path="/accounts" element={<AccountsPage />} />
+          <Route path="/ads" element={<ResourceRoute name="ads" />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/business-settings" element={<BusinessSettingsPage />} />

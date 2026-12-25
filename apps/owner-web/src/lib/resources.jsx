@@ -263,4 +263,27 @@ export const RESOURCES = {
       active,
     ],
   },
+
+  ads: {
+    title: 'App Ads', itemLabel: 'app ad', path: 'ads', wide: true,
+    description: 'Upload scheduled promotional banners shown in the Customer App during a specific date & time window.',
+    columns: [
+      { key: 'title', header: 'Title', render: (r) => <span className="font-medium">{r.title}</span> },
+      { key: 'placement', header: 'Placement', render: (r) => <Badge tone="blue">{r.placement}</Badge> },
+      { key: 'durationSeconds', header: 'Slide Secs', render: (r) => `${r.durationSeconds}s` },
+      { key: 'startAt', header: 'Start', render: (r) => new Date(r.startAt).toLocaleString() },
+      { key: 'endAt', header: 'End', render: (r) => new Date(r.endAt).toLocaleString() },
+      statusCol,
+    ],
+    fields: [
+      { name: 'title', label: 'Ad title', type: 'text', required: true, placeholder: 'Weekend 20% Off' },
+      { name: 'placement', label: 'App placement', type: 'select', required: true, default: 'HOME_TOP', options: [{ value: 'HOME_TOP', label: 'Home Top Banner' }, { value: 'MENU_TOP', label: 'Menu Top Banner' }] },
+      { name: 'durationSeconds', label: 'Show duration (seconds per slide)', type: 'number', required: true, min: 2, max: 60, step: 1, default: 5 },
+      { name: 'linkUrl', label: 'Tap link URL (optional)', type: 'text', placeholder: 'https://...' },
+      { name: 'startAt', label: 'Start date & time', type: 'datetime-local', required: true },
+      { name: 'endAt', label: 'End date & time', type: 'datetime-local', required: true },
+      { name: 'imageUrl', label: 'Ad banner image', type: 'imageUpload', required: true },
+      active,
+    ],
+  },
 };

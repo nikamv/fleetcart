@@ -1,5 +1,5 @@
 import {
-  LayoutDashboard, Settings, Building2, Users, UserRound, ClipboardList, Landmark, LogOut,
+  LayoutDashboard, Settings, Building2, Users, UserRound, ClipboardList, Landmark, Megaphone, LogOut,
 } from 'lucide-react';
 
 export const NAV_ITEMS = [
@@ -7,6 +7,7 @@ export const NAV_ITEMS = [
   { label: 'Branches', path: '/branches', icon: Building2 },
   { label: 'Branch Logins', path: '/branch-staff', icon: Users },
   { label: 'Accounts & Payouts', path: '/accounts', icon: Landmark },
+  { label: 'App Ads', path: '/ads', icon: Megaphone },
   { label: 'Customers', path: '/customers', icon: UserRound },
   { label: 'Orders', path: '/orders', icon: ClipboardList },
   { label: 'Business Settings', path: '/business-settings', icon: Settings },

@@ -106,6 +106,24 @@ router.patch('/me', validate({ body: updateProfileSchema }), wrap(async (req, re
   res.json({ success: true, data: { user: toPublicCustomer(user) } });
 }));
 
+// Active scheduled ads for the customer app
+router.get('/ads', wrap(async (req, res) => {
+  const now = new Date();
+  const placement = typeof req.query.placement === 'string' && req.query.placement ? req.query.placement : undefined;
+  const rows = await prisma.owAppAd.findMany({
+    where: {
+      businessId: req.auth.businessId,
+      isActive: true,
+      startAt: { lte: now },
+      endAt: { gte: now },
+      ...(placement ? { placement } : {}),
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+  });
+  res.json({ success: true, data: rows });
+}));
+
 // Paginated marketplace search across products & branches (supports B2C, B2B, COMBO, trending, offers)
 router.get('/products', wrap(async (req, res) => {
   const { skip, take, meta } = parsePagination(req.query, 30);

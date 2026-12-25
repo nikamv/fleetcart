@@ -151,6 +151,7 @@ model OwBusiness {
   branchLedgers     BranchLedger[]
   partnerLedgers    PartnerLedger[]
   payoutBatches     PayoutBatch[]
+  appAds            OwAppAd[]
 
   @@map("ow_businesses")
 }
@@ -805,6 +806,26 @@ model PayoutBatch {
 
   @@index([businessId, targetType, targetId])
   @@map("ow_payout_batches")
+}
+
+model OwAppAd {
+  id              String   @id @default(uuid()) @db.Uuid
+  businessId      String   @map("business_id") @db.Uuid
+  title           String
+  imageUrl        String   @map("image_url")
+  placement       String   @default("HOME_TOP")
+  linkUrl         String?  @map("link_url")
+  durationSeconds Int      @default(5) @map("duration_seconds")
+  startAt         DateTime @map("start_at") @db.Timestamptz(6)
+  endAt           DateTime @map("end_at") @db.Timestamptz(6)
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business OwBusiness @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, isActive, startAt, endAt])
+  @@map("ow_app_ads")
 }
 
 model BranchLedger {

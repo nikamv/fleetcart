@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Dimensions, Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api, resolveMediaUrl } from '../lib/api';
 import { useCart } from '../lib/cart';
@@ -9,10 +9,15 @@ import ProductCard from '../components/ProductCard';
 import ProductCustomizerModal from '../components/ProductCustomizerModal';
 
 const FILTERS = ['All', 'Food', 'Cafe', 'Pizza', 'Snacks', 'Hotel', 'Grocery', 'Diet'];
+const AD_WIDTH = Dimensions.get('window').width - 32;
 
 export default function HomeScreen({ navigation }) {
   const { addItem, itemCount, totalPrice } = useCart();
   const [products, setProducts] = useState([]);
+  const [ads, setAds] = useState([]);
+  const [adDismissed, setAdDismissed] = useState(false);
+  const [adIdx, setAdIdx] = useState(0);
+  const adScrollRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -23,10 +28,14 @@ export default function HomeScreen({ navigation }) {
   const loadProducts = useCallback(async () => {
     setLoadError('');
     try {
-      const prodRes = await api.get('/customer/products', {
-        params: { type: 'B2C', ...(search.trim() ? { q: search.trim() } : {}) },
-      });
+      const [prodRes, adsRes] = await Promise.all([
+        api.get('/customer/products', {
+          params: { type: 'B2C', ...(search.trim() ? { q: search.trim() } : {}) },
+        }),
+        api.get('/customer/ads', { params: { placement: 'HOME_TOP' } }).catch(() => ({ data: { data: [] } })),
+      ]);
       setProducts(prodRes.data.data ?? []);
+      setAds(adsRes.data?.data ?? []);
     } catch (e) {
       setLoadError(e.userMessage ?? 'Could not load products');
     } finally {
@@ -36,6 +45,19 @@ export default function HomeScreen({ navigation }) {
   }, [search]);
 
   useFocusEffect(useCallback(() => { loadProducts(); }, [loadProducts]));
+
+  // Auto-advance scheduled ads carousel using each ad's durationSeconds
+  useEffect(() => {
+    if (adDismissed || ads.length <= 1) return undefined;
+    const activeAd = ads[adIdx % ads.length];
+    const ms = Math.max(2, Number(activeAd?.durationSeconds || 5)) * 1000;
+    const timer = setTimeout(() => {
+      const next = (adIdx + 1) % ads.length;
+      setAdIdx(next);
+      adScrollRef.current?.scrollTo({ x: next * AD_WIDTH, animated: true });
+    }, ms);
+    return () => clearTimeout(timer);
+  }, [ads, adIdx, adDismissed]);
 
   const offerCards = useMemo(() => {
     return products
@@ -96,6 +118,48 @@ export default function HomeScreen({ navigation }) {
           )}
         </View>
 
+        {/* Scheduled Super Admin Ads Carousel */}
+        {!adDismissed && ads.length > 0 && (
+          <View style={styles.adWrap}>
+            <ScrollView
+              ref={adScrollRef}
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={(e) => {
+                const idx = Math.round(e.nativeEvent.contentOffset.x / AD_WIDTH);
+                if (Number.isFinite(idx)) setAdIdx(idx);
+              }}
+            >
+              {ads.map((ad) => {
+                const img = resolveMediaUrl(ad.imageUrl);
+                return (
+                  <Pressable
+                    key={ad.id}
+                    onPress={() => ad.linkUrl && Linking.openURL(ad.linkUrl).catch(() => {})}
+                    style={[styles.adSlide, { width: AD_WIDTH }]}
+                  >
+                    {!!img && <Image source={{ uri: img }} style={styles.adImg} resizeMode="cover" />}
+                    <View style={styles.adOverlay}>
+                      <Text style={styles.adTitle} numberOfLines={1}>{ad.title}</Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Pressable style={styles.adCloseBtn} onPress={() => setAdDismissed(true)} hitSlop={8}>
+              <Ionicons name="close" size={16} color="#fff" />
+            </Pressable>
+            {ads.length > 1 && (
+              <View style={styles.adDots}>
+                {ads.map((ad, i) => (
+                  <View key={ad.id} style={[styles.adDot, i === adIdx % ads.length && styles.adDotOn]} />
+                ))}
+              </View>
+            )}
+          </View>
+        )}
+
         {/* Offers Carousel */}
         {offerCards.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.offerCarousel}>
@@ -125,7 +189,13 @@ export default function HomeScreen({ navigation }) {
                 const thumb = resolveMediaUrl(item.images?.[0]);
                 return (
                   <Pressable key={item.id} onPress={() => setSelectedProduct(item)} style={styles.trendCard}>
-                    {!!thumb && <Image source={{ uri: thumb }} style={styles.trendImg} />}
+                    {thumb ? (
+                      <Image source={{ uri: thumb }} style={styles.trendImg} resizeMode="cover" />
+                    ) : (
+                      <View style={styles.trendImgPlaceholder}>
+                        <Ionicons name="image-outline" size={22} color={COLORS.muted} />
+                      </View>
+                    )}
                     <View style={styles.trendTop}>
                       <Text style={styles.trendCat} numberOfLines={1}>{item.category?.name || item.productType}</Text>
                       {disc > 0 && <Text style={styles.trendDisc}>{disc}% OFF</Text>}
@@ -170,7 +240,13 @@ export default function HomeScreen({ navigation }) {
                 const thumb = resolveMediaUrl(item.images?.[0]);
                 return (
                   <Pressable key={item.id} onPress={() => setSelectedProduct(item)} style={styles.trendCard}>
-                    {!!thumb && <Image source={{ uri: thumb }} style={styles.trendImg} />}
+                    {thumb ? (
+                      <Image source={{ uri: thumb }} style={styles.trendImg} resizeMode="cover" />
+                    ) : (
+                      <View style={styles.trendImgPlaceholder}>
+                        <Ionicons name="image-outline" size={22} color={COLORS.muted} />
+                      </View>
+                    )}
                     <Text style={styles.trendName} numberOfLines={1}>{item.name}</Text>
                     {!!item.kitchen?.name && <Text style={styles.trendBranch} numberOfLines={1}>{item.kitchen.name}</Text>}
                     <View style={styles.trendFoot}>
@@ -280,6 +356,16 @@ const styles = StyleSheet.create({
   modeTextActive: { color: '#fff' },
   searchInput: { flex: 1, color: '#fff', fontSize: 14 },
 
+  adWrap: { marginHorizontal: 16, marginBottom: 14, borderRadius: 14, overflow: 'hidden', position: 'relative', backgroundColor: COLORS.surface },
+  adSlide: { height: 140, position: 'relative' },
+  adImg: { width: '100%', height: '100%' },
+  adOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', paddingHorizontal: 12, paddingVertical: 6 },
+  adTitle: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  adCloseBtn: { position: 'absolute', top: 8, right: 8, width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center' },
+  adDots: { position: 'absolute', bottom: 8, right: 12, flexDirection: 'row', gap: 5 },
+  adDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.4)' },
+  adDotOn: { backgroundColor: COLORS.brand, width: 14 },
+
   offerCarousel: { paddingHorizontal: 16, gap: 10, paddingBottom: 16 },
   offerCard: { width: 205, borderRadius: 14, padding: 14, justifyContent: 'center' },
   offerTag: { fontSize: 10, fontWeight: '900', letterSpacing: 0.6, marginBottom: 4 },
@@ -296,6 +382,7 @@ const styles = StyleSheet.create({
     width: 156, backgroundColor: COLORS.surface, borderRadius: 14, padding: 12,
   },
   trendImg: { width: '100%', height: 92, borderRadius: 10, marginBottom: 8, backgroundColor: COLORS.bg },
+  trendImgPlaceholder: { width: '100%', height: 92, borderRadius: 10, marginBottom: 8, backgroundColor: COLORS.bg, justifyContent: 'center', alignItems: 'center' },
   trendTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   trendCat: { color: COLORS.brand, fontSize: 10, fontWeight: '700', flex: 1, paddingRight: 4 },
   trendDisc: { color: COLORS.success, fontSize: 10, fontWeight: '800' },
