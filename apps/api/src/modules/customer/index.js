@@ -152,6 +152,7 @@ router.get('/products', wrap(async (req, res) => {
       where,
       include: {
         category: { select: { id: true, name: true } },
+        attributeValues: { select: { attrKey: true, attrLabel: true, attrValue: true } },
         customizationGroups: { include: { options: true } },
         comboItems: { include: { childProduct: { select: { id: true, name: true, basePrice: true, images: true } } } },
         kitchen: {

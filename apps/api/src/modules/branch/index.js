@@ -153,9 +153,30 @@ router.get('/dashboard', wrap(async (req, res) => {
 // Products (customizable + nutrition calculation + dynamic fields + combos)
 const productInclude = {
   category: { select: { id: true, name: true } },
+  attributeValues: { orderBy: { createdAt: 'asc' } },
   customizationGroups: { include: { options: true } },
   comboItems: { include: { childProduct: { select: { id: true, name: true, basePrice: true, images: true } } } },
 };
+
+async function buildAttributeValueRows(kitchenId, attributes) {
+  if (!attributes || typeof attributes !== 'object') return [];
+  const entries = Object.entries(attributes).filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '');
+  if (!entries.length) return [];
+  const fields = await prisma.branchProductField.findMany({
+    where: { kitchenId },
+    select: { id: true, key: true, label: true },
+  });
+  const byKey = new Map(fields.map((f) => [f.key, f]));
+  return entries.map(([k, v]) => {
+    const matched = byKey.get(k);
+    return {
+      fieldId: matched?.id ?? null,
+      attrKey: k,
+      attrLabel: matched?.label ?? k,
+      attrValue: String(v),
+    };
+  });
+}
 
 // Dynamic Categories for this branch
 router.get('/categories', wrap(async (req, res) => {
@@ -339,6 +360,7 @@ router.post('/products', validate({ body: productSchema }), wrap(async (req, res
   const { customizationGroups, comboItems, ...rest } = req.body;
   const isSoldOut = rest.stockQty <= 0 ? true : rest.isSoldOut;
   const isCombo = rest.productType === 'COMBO' ? true : rest.isCombo;
+  const attrRows = await buildAttributeValueRows(kitchenId, rest.attributes);
   const row = await prisma.coMeal.create({
     data: {
       ...rest,
@@ -347,6 +369,7 @@ router.post('/products', validate({ body: productSchema }), wrap(async (req, res
       businessId,
       kitchenId,
       variants: { create: [{ name: 'Standard', portionMultiplier: 1, price: rest.basePrice, isActive: rest.isActive }] },
+      ...(attrRows.length ? { attributeValues: { create: attrRows } } : {}),
       ...(isCombo && comboItems.length
         ? { comboItems: { create: comboItems.map((c) => ({ childProductId: c.childProductId, quantity: c.quantity })) } }
         : {}),
@@ -371,10 +394,12 @@ router.patch('/products/:id', validate({ params: idParams }), wrap(async (req, r
   } else if (rest.isSoldOut === true) {
     patchData.stockQty = 0;
   }
+  const attrRows = rest.attributes ? await buildAttributeValueRows(kitchenId, rest.attributes) : null;
   const row = await prisma.coMeal.update({
     where: { id: existing.id },
     data: {
       ...patchData,
+      ...(attrRows ? { attributeValues: { deleteMany: {}, create: attrRows } } : {}),
       ...(comboItems
         ? {
             comboItems: {

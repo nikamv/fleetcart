@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Calculator, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { DIET_LABELS, money, num } from '../lib/format.js';
+import { money } from '../lib/format.js';
 import { ActiveBadge, Badge, Button, EmptyState, ErrorState, FormField, LoadingState, Modal, PageHeader, Select, TextInput } from '../components/UI.jsx';
 import FormBuilderModal from '../components/FormBuilderModal.jsx';
 
@@ -40,8 +40,6 @@ const emptyProduct = () => ({
 function ProductModal({ initial, allProducts = [], categories = [], formSchema = {}, onClose, onSaved }) {
   const customFields = formSchema?.fields ?? [];
   const customKeys = new Set(customFields.map((f) => f.key));
-  const showNutrition = formSchema?.showNutritionFields ?? false;
-  const showDietType = formSchema?.showDietType ?? false;
 
   const [form, setForm] = useState(() => (initial?.id ? {
     ...initial,
@@ -228,20 +226,9 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
           </FormField>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-4">
-          <div className={showDietType ? 'sm:col-span-3' : 'sm:col-span-4'}>
-            <FormField label="Description">
-              <TextInput value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Short description for customers..." />
-            </FormField>
-          </div>
-          {showDietType && (
-            <FormField label="Diet Type">
-              <Select value={form.dietType} onChange={(e) => setForm({ ...form, dietType: e.target.value })}>
-                {Object.entries(DIET_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </Select>
-            </FormField>
-          )}
-        </div>
+        <FormField label="Description">
+          <TextInput value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Short description for customers..." />
+        </FormField>
 
         {/* Price, Discount & Stock */}
         <div className="grid gap-4 sm:grid-cols-3">
@@ -256,31 +243,10 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
           </FormField>
         </div>
 
-        {showNutrition && (
-          <div className="grid gap-4 sm:grid-cols-4">
-            <FormField label="Calories (kcal)">
-              <TextInput type="number" step="any" min="0" value={form.calories} onChange={(e) => setForm({ ...form, calories: e.target.value })} />
-            </FormField>
-            <FormField label="Protein (g)">
-              <TextInput type="number" step="any" min="0" value={form.proteinG} onChange={(e) => setForm({ ...form, proteinG: e.target.value })} />
-            </FormField>
-            <FormField label="Carbs (g)">
-              <TextInput type="number" step="any" min="0" value={form.carbsG} onChange={(e) => setForm({ ...form, carbsG: e.target.value })} />
-            </FormField>
-            <FormField label="Fat (g)">
-              <TextInput type="number" step="any" min="0" value={form.fatG} onChange={(e) => setForm({ ...form, fatG: e.target.value })} />
-            </FormField>
-          </div>
-        )}
-
         {/* Branch-Specific Custom Form Fields */}
         {customFields.length > 0 && (
           <div className="space-y-3 border-t border-slate-200 pt-4">
-            <h4 className="font-medium text-brand-500">
-              {formSchema?.businessCategory && formSchema.businessCategory !== 'GENERAL'
-                ? `${formSchema.businessCategory} Custom Fields`
-                : 'Branch Custom Fields'}
-            </h4>
+            <h4 className="font-medium text-brand-500">Custom Branch Fields</h4>
             <div className="grid gap-4 sm:grid-cols-3">
               {customFields.map((f) => {
                 const val = form.customValues?.[f.key] ?? (f.fieldType === 'BOOLEAN' ? false : '');
@@ -306,6 +272,22 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
                         ))}
                       </Select>
                     </FormField>
+                  );
+                }
+                if (f.fieldType === 'TEXTAREA') {
+                  return (
+                    <div key={f.id} className="sm:col-span-3">
+                      <FormField label={`${f.label}${f.isRequired ? ' *' : ''}`}>
+                        <textarea
+                          rows={2}
+                          required={f.isRequired}
+                          value={String(val)}
+                          placeholder={f.placeholder || ''}
+                          onChange={(e) => setVal(e.target.value)}
+                          className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none focus:ring-2 focus:ring-brand-500"
+                        />
+                      </FormField>
+                    </div>
                   );
                 }
                 return (
@@ -454,18 +436,10 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
         {/* Live Calculation Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-500/30 bg-brand-500/10 p-4">
           <div className="flex items-center gap-2 text-sm font-medium text-brand-500">
-            <Calculator size={18} /> Live Customized Calculation
+            <Calculator size={18} /> Live Customized Price
           </div>
           <div className="flex flex-wrap gap-4 text-sm">
             <span>Total: <strong className="text-white">{money(totals.price)}</strong></span>
-            {showNutrition && (
-              <>
-                <span>Calories: <strong className="text-white">{num(totals.calories)} kcal</strong></span>
-                <span>P: <strong>{num(totals.proteinG)}g</strong></span>
-                <span>C: <strong>{num(totals.carbsG)}g</strong></span>
-                <span>F: <strong>{num(totals.fatG)}g</strong></span>
-              </>
-            )}
           </div>
         </div>
 
@@ -573,9 +547,6 @@ export default function ProductsPage() {
                     <h3 className="font-semibold">{p.name}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       {p.category?.name && <Badge tone="blue">{p.category.name}</Badge>}
-                      {formSchema.data?.showDietType && (
-                        <Badge tone={p.dietType === 'NON_VEG' ? 'red' : p.dietType === 'EGG' ? 'amber' : 'green'}>{DIET_LABELS[p.dietType]}</Badge>
-                      )}
                       <ActiveBadge active={p.isActive} />
                       {p.isSoldOut || p.stockQty <= 0
                         ? <Badge tone="red">SOLD OUT (Qty: 0)</Badge>
@@ -588,18 +559,12 @@ export default function ProductsPage() {
                   <div className="text-lg font-semibold text-brand-500">{money(p.basePrice)}</div>
                 </div>
 
-                {(formSchema.data?.showNutritionFields || Number(p.calories) > 0) && (
-                  <div className="mt-3 grid grid-cols-4 gap-2 rounded-lg bg-slate-50 p-2.5 text-center text-xs">
-                    <div><div className="text-slate-500">kcal</div><div className="font-semibold">{num(p.calories)}</div></div>
-                    <div><div className="text-slate-500">Protein</div><div className="font-semibold">{num(p.proteinG)}g</div></div>
-                    <div><div className="text-slate-500">Carbs</div><div className="font-semibold">{num(p.carbsG)}g</div></div>
-                    <div><div className="text-slate-500">Fat</div><div className="font-semibold">{num(p.fatG)}g</div></div>
-                  </div>
-                )}
-
-                {p.attributes && typeof p.attributes === 'object' && Object.keys(p.attributes).length > 0 && (
+                {(p.attributeValues?.length > 0 || (p.attributes && typeof p.attributes === 'object' && Object.keys(p.attributes).length > 0)) && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
-                    {Object.entries(p.attributes).map(([k, v]) => (
+                    {(p.attributeValues?.length > 0
+                      ? p.attributeValues.map((av) => [av.attrLabel || av.attrKey, av.attrValue])
+                      : Object.entries(p.attributes)
+                    ).map(([k, v]) => (
                       <span key={k} className="rounded bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">
                         {k}: <strong className="text-slate-800">{String(v)}</strong>
                       </span>

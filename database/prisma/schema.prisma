@@ -408,11 +408,30 @@ model BranchProductField {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  kitchen KcKitchen @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
+  kitchen         KcKitchen               @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
+  attributeValues ProductAttributeValue[]
 
   @@unique([kitchenId, key])
   @@index([kitchenId, isActive, sortOrder])
   @@map("kc_product_fields")
+}
+
+model ProductAttributeValue {
+  id        String   @id @default(uuid()) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  fieldId   String?  @map("field_id") @db.Uuid
+  attrKey   String   @map("attr_key")
+  attrLabel String?  @map("attr_label")
+  attrValue String   @map("attr_value")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product CoMeal              @relation(fields: [productId], references: [id], onDelete: Cascade)
+  field   BranchProductField? @relation(fields: [fieldId], references: [id], onDelete: SetNull)
+
+  @@unique([productId, attrKey])
+  @@index([attrKey, attrValue])
+  @@map("co_product_attribute_values")
 }
 
 model CoMeal {
@@ -453,6 +472,7 @@ model CoMeal {
   availability        KcMealAvailability[]
   comboItems          ComboItem[]                 @relation("ComboParent")
   includedInCombos    ComboItem[]                 @relation("ComboChild")
+  attributeValues     ProductAttributeValue[]
 
   @@unique([businessId, name])
   @@index([businessId, isActive])
