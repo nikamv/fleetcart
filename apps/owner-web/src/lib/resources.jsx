@@ -15,7 +15,7 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
  */
 export const RESOURCES = {
   branches: {
-    title: 'Branches', itemLabel: 'branch', path: 'branches',
+    title: 'Branches', itemLabel: 'branch', path: 'branches', wide: true,
     description: 'Create and manage your branch locations, commission %, delivery radius, and B2B/B2C modes.',
     columns: [
       nameCol,
@@ -31,8 +31,9 @@ export const RESOURCES = {
       { name: 'code', label: 'Branch code', type: 'text', required: true, help: '2-20 letters, digits or hyphens (e.g. PUNE-1)' },
       { name: 'commissionPct', label: 'Owner commission (%)', type: 'number', min: 0, max: 100, step: 0.5, default: 15 },
       { name: 'deliveryRadiusKm', label: 'Delivery radius (km)', type: 'number', min: 0.5, max: 100, step: 0.5, default: 10 },
-      { name: 'latitude', label: 'Latitude', type: 'number', step: 'any' },
-      { name: 'longitude', label: 'Longitude', type: 'number', step: 'any' },
+      { name: '_mapPicker', label: 'Select Branch Location on Map', type: 'mapPicker' },
+      { name: 'latitude', label: 'Latitude', type: 'number', step: 'any', required: true },
+      { name: 'longitude', label: 'Longitude', type: 'number', step: 'any', required: true },
       { name: 'addressLine', label: 'Address', type: 'text' },
       { name: 'city', label: 'City', type: 'text' },
       { name: 'phone', label: 'Phone', type: 'text' },

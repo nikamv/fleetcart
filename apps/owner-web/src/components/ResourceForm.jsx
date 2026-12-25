@@ -4,11 +4,13 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Button, FormField, Select, TextArea, TextInput } from './FormElements.jsx';
+import MapLocationPicker from './MapLocationPicker.jsx';
 
 /** Convert form values into an API payload following the field config. */
 export function toPayload(fields, values, isEdit) {
   const out = {};
   for (const f of fields) {
+    if (f.type === 'mapPicker') continue;
     if (f.createOnly && isEdit) continue;
     const v = values?.[f.name];
     switch (f.type) {
@@ -41,6 +43,7 @@ export function toPayload(fields, values, isEdit) {
 export function buildDefaults(fields, source = {}) {
   const out = {};
   for (const f of fields) {
+    if (f.type === 'mapPicker') continue;
     const v = source[f.name];
     switch (f.type) {
       case 'group': out[f.name] = buildDefaults(f.fields, v ?? {}); break;
@@ -126,10 +129,28 @@ function getError(errors, name) {
 }
 
 function FieldRenderer({ field, prefix = '', ctx }) {
-  const { register, control, errors, isEdit } = ctx;
+  const { register, control, errors, isEdit, setValue, watch } = ctx;
   if (field.createOnly && isEdit) return null;
   const name = `${prefix}${field.name}`;
   const error = getError(errors, name);
+
+  if (field.type === 'mapPicker') {
+    const lat = watch('latitude');
+    const lng = watch('longitude');
+    return (
+      <div className="col-span-full space-y-1">
+        <div className="text-sm font-medium text-slate-700">{field.label} *</div>
+        <MapLocationPicker
+          lat={lat}
+          lng={lng}
+          onSelect={(nextLat, nextLng) => {
+            setValue('latitude', String(nextLat), { shouldValidate: true, shouldDirty: true });
+            setValue('longitude', String(nextLng), { shouldValidate: true, shouldDirty: true });
+          }}
+        />
+      </div>
+    );
+  }
 
   if (field.type === 'group') {
     return (
@@ -193,9 +214,9 @@ function FieldRenderer({ field, prefix = '', ctx }) {
 
 /** Config-driven form. `fields` describe inputs; see lib/resources.jsx. */
 export default function ResourceForm({ fields, initial, isEdit, onSubmit, onCancel, submitting, error }) {
-  const { register, control, handleSubmit, formState: { errors } } = useForm({ defaultValues: initial });
+  const { register, control, handleSubmit, setValue, watch, formState: { errors } } = useForm({ defaultValues: initial });
   const [clientError, setClientError] = useState('');
-  const ctx = { register, control, errors, isEdit };
+  const ctx = { register, control, errors, isEdit, setValue, watch };
   return (
     <form
       onSubmit={handleSubmit(
