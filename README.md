@@ -40,6 +40,11 @@ npm run db:migrate
 npm run db:seed
 ```
 
+### Default Owner / Admin Credentials
+- **Where configured**: `database/prisma/seed.js` (can be overridden with `SEED_OWNER_EMAIL` and `SEED_OWNER_PASSWORD` env vars before running `npm run db:seed`)
+- **Email**: `suparadmin@gmail.com`
+- **Password**: `12345678`
+
 ## 2. Run Locally (5 Terminals)
 
 ```bash
@@ -59,7 +64,22 @@ npm run dev:mobile
 npm run dev:partner
 ```
 
-## 3. End-to-End Platform Flow
+## 3. Owner Portal Functionality Checklist (`apps/owner-web`)
+
+- [x] **Owner Auth**: Sign in at `/login` (`POST /api/v1/owner/auth/login`)
+- [x] **Dashboard (`/`)**: Total/Active Branches, Total Customers & Orders, Branch-Wise Sales & Quick Actions
+- [x] **Branches (`/branches`)**: Create/edit/deactivate branches with `commissionPct` (Owner %), `latitude` / `longitude`, `deliveryRadiusKm`, `supportsB2C` / `supportsB2B`, and `imageUrl`
+- [x] **Branch Logins (`/branch-staff`)**: Create Manager/Staff logins and assign them to specific branches
+- [x] **Accounts & Payouts (`/accounts`)**:
+  - [x] Gross Sales, Owner Commission Earned, Branch Payable, and Partner Payable summary
+  - [x] Approve / unapprove registered Delivery Partners (`PATCH /api/v1/owner/partners/:id`)
+  - [x] Settle Branch & Partner pending payouts as **PAID** with UTR reference (`POST /api/v1/owner/accounts/payouts`)
+  - [x] View Recent Payout Batches history
+- [x] **Customers (`/customers`)**: Search and filter customers across all branches
+- [x] **Orders (`/orders`)**: Filter and inspect orders across all branches and stages
+- [x] **Business Settings (`/business-settings`)**: Manage business name, legal name, timezone, and currency
+
+## 4. End-to-End Platform Flow
 
 1. **Owner Portal (`apps/owner-web`)**:
    - Create **Branches** with `commissionPct` (Owner %), `latitude` / `longitude`, `deliveryRadiusKm`, and `supportsB2C` / `supportsB2B` toggles.
