@@ -21,6 +21,18 @@ export const api = axios.create({
   timeout: 60000,
 });
 
+/** Rewrite localhost/relative /uploads/... URLs to the active API origin so images load on physical devices. */
+export function resolveMediaUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  const apiOrigin = (api.defaults.baseURL || '').replace(/\/api\/v1\/?$/, '');
+  if (trimmed.startsWith('/uploads/')) return `${apiOrigin}${trimmed}`;
+  const m = /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(\/uploads\/.+)$/i.exec(trimmed);
+  if (m) return `${apiOrigin}${m[1]}`;
+  return trimmed;
+}
+
 export function logMobileEvent(level, event, details = {}, screen = '') {
   api.post('/customer/debug-log', { level, event, screen, details }).catch(() => {});
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { resolveMediaUrl } from '../lib/api';
 import { COLORS } from '../lib/theme';
 
 export default function ProductCustomizerModal({ product, orderType = 'B2C', onClose, onAddToCart }) {
@@ -37,7 +38,7 @@ export default function ProductCustomizerModal({ product, orderType = 'B2C', onC
     };
   }, [product, pickedOpts, qty, orderType]);
 
-  const thumb = Array.isArray(product?.images) && product.images.length > 0 ? product.images[0] : null;
+  const thumb = Array.isArray(product?.images) && product.images.length > 0 ? resolveMediaUrl(product.images[0]) : null;
   const attrs = Array.isArray(product?.attributeValues) && product.attributeValues.length > 0
     ? product.attributeValues.map((a) => [a.attrLabel || a.attrKey, a.attrValue])
     : (product?.attributes && typeof product.attributes === 'object' ? Object.entries(product.attributes) : []);

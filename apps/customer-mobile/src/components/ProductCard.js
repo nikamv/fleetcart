@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { resolveMediaUrl } from '../lib/api';
 import { COLORS } from '../lib/theme';
 
 export default function ProductCard({ item, orderType = 'B2C', onCustomize, onQuickAdd }) {
@@ -18,7 +19,7 @@ export default function ProductCard({ item, orderType = 'B2C', onCustomize, onQu
   const b2bPrice = item.b2bPrice != null ? Number(item.b2bPrice) : null;
   const finalPrice = orderType === 'B2B' && b2bPrice != null ? b2bPrice : Number(item.discountedPrice ?? basePrice);
   const etaLabel = item.etaLabel ?? '25-35 mins';
-  const thumb = Array.isArray(item.images) && item.images.length > 0 ? item.images[0] : null;
+  const thumb = Array.isArray(item.images) && item.images.length > 0 ? resolveMediaUrl(item.images[0]) : null;
   const attrs = Array.isArray(item.attributeValues) && item.attributeValues.length > 0
     ? item.attributeValues.slice(0, 3).map((a) => `${a.attrLabel || a.attrKey}: ${a.attrValue}`)
     : (item.attributes && typeof item.attributes === 'object'
