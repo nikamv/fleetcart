@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ClipboardList, CreditCard, LayoutDashboard, LogOut, Menu, Settings, UtensilsCrossed, UserRound, Wallet } from 'lucide-react';
+import { ClipboardList, CreditCard, FolderTree, LayoutDashboard, LogOut, Menu, Settings, UtensilsCrossed, UserRound, Wallet } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 
 const NAV = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard },
+  { label: 'Categories', path: '/categories', icon: FolderTree },
   { label: 'Products', path: '/products', icon: UtensilsCrossed },
   { label: 'Customers', path: '/customers', icon: UserRound },
   { label: 'Orders', path: '/orders', icon: ClipboardList },

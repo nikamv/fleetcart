@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Check, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Sparkles, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Badge, Button, FormField, Modal, Select, TextInput } from './UI.jsx';
 
@@ -38,13 +38,10 @@ const PRESETS = {
   ],
 };
 
-export default function FormBuilderModal({ formSchema, categories, onClose }) {
+export default function FormBuilderModal({ formSchema, onClose }) {
   const qc = useQueryClient();
   const [businessCategory, setBusinessCategory] = useState(formSchema?.businessCategory ?? 'GENERAL');
   const [showNutritionFields, setShowNutritionFields] = useState(formSchema?.showNutritionFields ?? false);
-  const [newCategory, setNewCategory] = useState('');
-  const [editingCatId, setEditingCatId] = useState(null);
-  const [editingCatName, setEditingCatName] = useState('');
   const [newField, setNewField] = useState({
     label: '',
     fieldType: 'TEXT',
@@ -56,30 +53,12 @@ export default function FormBuilderModal({ formSchema, categories, onClose }) {
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['branch-form-schema'] });
-    qc.invalidateQueries({ queryKey: ['branch-categories'] });
   };
 
   const saveSettings = useMutation({
     mutationFn: (payload) => api.patch('/branch/form-schema', payload),
     onSuccess: invalidate,
     onError: (e) => setError(e.userMessage ?? 'Failed to save form settings'),
-  });
-
-  const addCategory = useMutation({
-    mutationFn: (name) => api.post('/branch/categories', { name }),
-    onSuccess: () => { setNewCategory(''); invalidate(); },
-    onError: (e) => setError(e.userMessage ?? 'Could not add category'),
-  });
-
-  const deleteCategory = useMutation({
-    mutationFn: (id) => api.delete(`/branch/categories/${id}`),
-    onSuccess: invalidate,
-  });
-
-  const updateCategory = useMutation({
-    mutationFn: ({ id, name }) => api.patch(`/branch/categories/${id}`, { name }),
-    onSuccess: () => { setEditingCatId(null); setEditingCatName(''); invalidate(); },
-    onError: (e) => setError(e.userMessage ?? 'Could not update category'),
   });
 
   const addField = useMutation({
@@ -129,7 +108,7 @@ export default function FormBuilderModal({ formSchema, categories, onClose }) {
   const fields = formSchema?.fields ?? [];
 
   return (
-    <Modal title="Customize Product Form & Categories" onClose={onClose} wide>
+    <Modal title="Customize Product Form (This Branch Only)" onClose={onClose} wide>
       <div className="space-y-6">
         {/* Business Type & Common Field Toggles */}
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
@@ -168,84 +147,8 @@ export default function FormBuilderModal({ formSchema, categories, onClose }) {
             )}
           </div>
           <p className="text-xs text-slate-500">
-            Common fields (Name, Category, Price, B2B Price, Stock, Images) always stay on the form. Customize your extra fields and categories below.
+            Default common fields (Product Name, Category dropdown, Price, Stock, Images) always appear. Add custom fields below for this branch only.
           </p>
-        </div>
-
-        {/* Dynamic Categories */}
-        <div className="space-y-3 border-t border-slate-200 pt-4">
-          <h4 className="font-medium">Dynamic Categories ({categories.length})</h4>
-          <div className="flex gap-2">
-            <TextInput
-              value={newCategory}
-              onChange={(e) => setNewCategory(e.target.value)}
-              placeholder="e.g. Espresso, Wood-Fired Pizza, Chips, Suites..."
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && newCategory.trim()) {
-                  e.preventDefault();
-                  addCategory.mutate(newCategory.trim());
-                }
-              }}
-            />
-            <Button
-              variant="secondary"
-              disabled={!newCategory.trim() || addCategory.isPending}
-              onClick={() => addCategory.mutate(newCategory.trim())}
-            >
-              <span className="flex items-center gap-1"><Plus size={14} /> Add Category</span>
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {categories.length === 0 && <span className="text-xs text-slate-500">No categories yet. Add your first category above.</span>}
-            {categories.map((c) => (
-              <div key={c.id} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700">
-                {editingCatId === c.id ? (
-                  <>
-                    <input
-                      value={editingCatName}
-                      onChange={(e) => setEditingCatName(e.target.value)}
-                      className="w-28 rounded border border-slate-300 bg-surface px-1.5 py-0.5 text-xs text-slate-900 outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => editingCatName.trim() && updateCategory.mutate({ id: c.id, name: editingCatName.trim() })}
-                      className="text-emerald-400 hover:text-emerald-300"
-                      aria-label="Save category"
-                    >
-                      <Check size={13} />
-                    </button>
-                    <button type="button" onClick={() => setEditingCatId(null)} className="text-slate-400 hover:text-slate-200" aria-label="Cancel edit">
-                      <X size={13} />
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <span>{c.name}</span>
-                    {c.kitchenId && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => { setEditingCatId(c.id); setEditingCatName(c.name); }}
-                          className="text-slate-400 hover:text-brand-500"
-                          aria-label={`Edit ${c.name}`}
-                        >
-                          <Pencil size={12} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteCategory.mutate(c.id)}
-                          className="text-red-400 hover:text-red-300"
-                          aria-label={`Delete ${c.name}`}
-                        >
-                          <Trash2 size={12} />
-                        </button>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
         </div>
 
         {/* Custom Form Fields */}

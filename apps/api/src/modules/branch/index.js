@@ -162,7 +162,8 @@ router.get('/categories', wrap(async (req, res) => {
   const kitchenId = resolveKitchenId(req);
   const { businessId } = req.auth;
   const rows = await prisma.coMealCategory.findMany({
-    where: { businessId, isActive: true, OR: [{ kitchenId }, { kitchenId: null }] },
+    where: { businessId, OR: [{ kitchenId }, { kitchenId: null }] },
+    include: { _count: { select: { meals: true } } },
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
   });
   res.json({ success: true, data: rows });

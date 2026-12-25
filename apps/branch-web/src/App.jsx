@@ -3,6 +3,7 @@ import { useAuth } from './lib/auth.jsx';
 import Layout from './components/Layout.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import DashboardPage from './pages/DashboardPage.jsx';
+import CategoriesPage from './pages/CategoriesPage.jsx';
 import ProductsPage from './pages/ProductsPage.jsx';
 import CustomersPage from './pages/CustomersPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
@@ -22,6 +23,7 @@ export default function App() {
       <Route element={<Protected />}>
         <Route element={<Layout />}>
           <Route index element={<DashboardPage />} />
+          <Route path="/categories" element={<CategoriesPage />} />
           <Route path="/products" element={<ProductsPage />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/orders" element={<OrdersPage />} />

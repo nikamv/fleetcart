@@ -87,17 +87,6 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
   const [newImageUrl, setNewImageUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
-  const [quickCat, setQuickCat] = useState('');
-  const qc = useQueryClient();
-
-  const createCat = useMutation({
-    mutationFn: (name) => api.post('/branch/categories', { name }),
-    onSuccess: (res) => {
-      setQuickCat('');
-      setForm((f) => ({ ...f, categoryId: res.data.data.id }));
-      qc.invalidateQueries({ queryKey: ['branch-categories'] });
-    },
-  });
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -229,8 +218,8 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
           </div>
           <FormField label="Category">
             <Select value={form.categoryId ?? ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
-              <option value="">Uncategorized</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              <option value="">Select category...</option>
+              {categories.filter((c) => c.isActive !== false).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </Select>
           </FormField>
           <FormField label="Product Type">
@@ -240,17 +229,11 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
           </FormField>
         </div>
 
-        {/* Quick inline category creator + Diet Type */}
         <div className="grid gap-4 sm:grid-cols-4">
-          <div className="sm:col-span-3 flex items-end gap-2">
-            <div className="flex-1">
-              <FormField label="Quick Add Category">
-                <TextInput value={quickCat} onChange={(e) => setQuickCat(e.target.value)} placeholder="Type new category name & click Add..." />
-              </FormField>
-            </div>
-            <Button variant="secondary" disabled={!quickCat.trim() || createCat.isPending} onClick={() => createCat.mutate(quickCat.trim())}>
-              + Category
-            </Button>
+          <div className="sm:col-span-3">
+            <FormField label="Description">
+              <TextInput value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Short description for customers..." />
+            </FormField>
           </div>
           <FormField label="Diet Type">
             <Select value={form.dietType} onChange={(e) => setForm({ ...form, dietType: e.target.value })}>
@@ -573,11 +556,11 @@ export default function ProductsPage() {
     <>
       <PageHeader
         title="Products"
-        description="Customize your branch form fields, dynamic categories, and products."
+        description="Create products using your branch's categories and custom form fields."
         actions={(
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setBuilderOpen(true)}>
-              <span className="flex items-center gap-1"><SlidersHorizontal size={15} /> Customize Form &amp; Categories</span>
+              <span className="flex items-center gap-1"><SlidersHorizontal size={15} /> Customize Product Form</span>
             </Button>
             <Button onClick={() => setEditing({})}><span className="flex items-center gap-1"><Plus size={16} /> Add Product</span></Button>
           </div>
@@ -680,7 +663,6 @@ export default function ProductsPage() {
       {builderOpen && (
         <FormBuilderModal
           formSchema={formSchema.data ?? {}}
-          categories={categories.data ?? []}
           onClose={() => setBuilderOpen(false)}
         />
       )}
