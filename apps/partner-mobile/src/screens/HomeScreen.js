@@ -30,11 +30,13 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      refreshProfile().catch(() => {});
+      if (!user?.isApproved || !user?.isOnline) {
+        return undefined;
+      }
       loadOffers();
-      const timer = setInterval(loadOffers, 5000);
+      const timer = setInterval(loadOffers, 10000);
       return () => clearInterval(timer);
-    }, [loadOffers, refreshProfile]),
+    }, [loadOffers, user?.isApproved, user?.isOnline]),
   );
 
   // GPS heartbeat while partner is online

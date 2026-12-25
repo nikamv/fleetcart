@@ -27,7 +27,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => { hydrate(); }, [hydrate]);
 
-  const setSession = async ({ user: nextUser, tokens }) => {
+  const setSession = useCallback(async ({ user: nextUser, tokens }) => {
     if (tokens?.accessToken) {
       await AsyncStorage.setItem('@partner_access_token', tokens.accessToken);
     }
@@ -35,28 +35,28 @@ export function AuthProvider({ children }) {
       await AsyncStorage.setItem('@partner_refresh_token', tokens.refreshToken);
     }
     setUser(nextUser);
-  };
+  }, []);
 
-  const login = async (email, password) => {
+  const login = useCallback(async (email, password) => {
     const res = await api.post('/partner/auth/login', { email, password });
     await setSession(res.data.data);
-  };
+  }, [setSession]);
 
-  const register = async (payload) => {
+  const register = useCallback(async (payload) => {
     const res = await api.post('/partner/auth/register', payload);
     await setSession(res.data.data);
-  };
+  }, [setSession]);
 
-  const refreshProfile = async () => {
+  const refreshProfile = useCallback(async () => {
     const res = await api.get('/partner/me');
     setUser(res.data.data.user);
     return res.data.data.user;
-  };
+  }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await AsyncStorage.multiRemove(['@partner_access_token', '@partner_refresh_token']);
     setUser(null);
-  };
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, register, refreshProfile, logout, setUser }}>
