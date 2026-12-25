@@ -25,6 +25,7 @@ export const createKitchenSchema = z.object({
   city: z.string().trim().max(100).nullish(),
   phone: z.string().trim().max(30).nullish(),
   commissionPct: z.coerce.number().min(0).max(100).default(15),
+  gstPercent: z.coerce.number().min(0).max(28).default(0),
   latitude: z.coerce.number({ invalid_type_error: 'Select branch location on map' }).min(-90).max(90),
   longitude: z.coerce.number({ invalid_type_error: 'Select branch location on map' }).min(-180).max(180),
   deliveryRadiusKm: z.coerce.number().min(0.5).max(100).default(10),

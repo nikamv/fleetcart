@@ -824,7 +824,7 @@ router.patch('/payments/:id', validate({ params: idParams, body: z.object({ stat
   res.json({ success: true, data: row });
 }));
 
-// Kitchen Settings (address, ETA, discount, GST include/exclude, delivery charge)
+// Branch Settings (address, ETA, discount, per-km delivery charge; GST is read-only from Super Admin)
 const kitchenSettingsSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   addressLine: z.string().trim().max(300).nullish(),
@@ -833,11 +833,9 @@ const kitchenSettingsSchema = z.object({
   phone: z.string().trim().max(30).nullish(),
   prepTimeMins: z.coerce.number().int().min(10).max(180).optional(),
   discountPercent: z.coerce.number().min(0).max(95).optional(),
-  gstEnabled: z.boolean().optional(),
-  gstPercent: z.coerce.number().min(0).max(28).optional(),
-  gstMode: z.enum(['INCLUDE', 'EXCLUDE']).optional(),
   deliveryChargeEnabled: z.boolean().optional(),
   deliveryChargeAmount: z.coerce.number().min(0).max(500).optional(),
+  deliveryChargePerKm: z.coerce.number().min(0).max(200).optional(),
   freeDeliveryAbove: z.coerce.number().min(0).max(50000).nullish(),
 });
 
@@ -858,11 +856,12 @@ router.get('/settings', wrap(async (req, res) => {
       phone: k.phone ?? '',
       prepTimeMins: k.prepTimeMins ?? 30,
       discountPercent: Number(k.discountPercent ?? 0),
-      gstEnabled: Boolean(k.gstEnabled),
-      gstPercent: Number(k.gstPercent ?? 5),
+      gstEnabled: Boolean(k.gstEnabled) && Number(k.gstPercent ?? 0) > 0,
+      gstPercent: Number(k.gstPercent ?? 0),
       gstMode: k.gstMode === 'INCLUDE' ? 'INCLUDE' : 'EXCLUDE',
       deliveryChargeEnabled: Boolean(k.deliveryChargeEnabled),
       deliveryChargeAmount: Number(k.deliveryChargeAmount ?? 0),
+      deliveryChargePerKm: Number(k.deliveryChargePerKm ?? 0),
       freeDeliveryAbove: k.freeDeliveryAbove != null ? Number(k.freeDeliveryAbove) : null,
     },
   });

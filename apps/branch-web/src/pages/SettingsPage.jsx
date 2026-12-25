@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
-import { Button, ErrorState, FormField, LoadingState, PageHeader, Select, TextInput } from '../components/UI.jsx';
+import { Button, ErrorState, FormField, LoadingState, PageHeader, TextInput } from '../components/UI.jsx';
 
 export default function SettingsPage() {
   const qc = useQueryClient();
@@ -53,11 +53,9 @@ export default function SettingsPage() {
       pincode: form.pincode || null,
       prepTimeMins: Number(form.prepTimeMins || 30),
       discountPercent: Number(form.discountPercent || 0),
-      gstEnabled: Boolean(form.gstEnabled),
-      gstPercent: Number(form.gstPercent || 0),
-      gstMode: form.gstMode,
       deliveryChargeEnabled: Boolean(form.deliveryChargeEnabled),
       deliveryChargeAmount: Number(form.deliveryChargeAmount || 0),
+      deliveryChargePerKm: Number(form.deliveryChargePerKm || 0),
       freeDeliveryAbove: form.freeDeliveryAbove === '' ? null : Number(form.freeDeliveryAbove),
     });
   };
@@ -69,7 +67,7 @@ export default function SettingsPage() {
     <>
       <PageHeader
         title="Branch Settings"
-        description="Manage branch address, delivery ETA, discounts, GST (include/exclude), and delivery charges."
+        description="Manage branch address, delivery ETA, discounts, and per-km delivery charges. GST is managed by the Super Admin."
       />
 
       <form onSubmit={submit} className="space-y-6">
@@ -117,45 +115,25 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* GST */}
-            <div className="rounded-xl border border-slate-200 bg-surface p-5 space-y-4">
+            {/* GST (Read-Only, Managed by Super Admin) */}
+            <div className="rounded-xl border border-slate-200 bg-surface p-5 space-y-2">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-base font-semibold">GST Configuration</h2>
-                  <p className="text-xs text-slate-500">Choose whether GST is excluded (added at checkout) or included in product prices.</p>
+                  <h2 className="text-base font-semibold">GST Rate (Read-Only)</h2>
+                  <p className="text-xs text-slate-500">Configured by Super Admin. 0% means no GST is added at checkout.</p>
                 </div>
-                <label className="flex shrink-0 items-center gap-2 text-sm font-medium cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 accent-brand-500"
-                    checked={!!form.gstEnabled}
-                    onChange={(e) => setForm({ ...form, gstEnabled: e.target.checked })}
-                  />
-                  Enable GST
-                </label>
+                <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-semibold text-slate-900">
+                  {Number(form.gstPercent || 0) > 0 ? `${Number(form.gstPercent)}%` : '0% (No GST)'}
+                </span>
               </div>
-
-              {form.gstEnabled && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField label="GST Percentage (%)">
-                    <TextInput type="number" step="0.1" min="0" max="28" value={form.gstPercent} onChange={(e) => setForm({ ...form, gstPercent: e.target.value })} />
-                  </FormField>
-                  <FormField label="GST Mode">
-                    <Select value={form.gstMode} onChange={(e) => setForm({ ...form, gstMode: e.target.value })}>
-                      <option value="EXCLUDE">Exclude (Added on top of subtotal)</option>
-                      <option value="INCLUDE">Include (Already included in product price)</option>
-                    </Select>
-                  </FormField>
-                </div>
-              )}
             </div>
 
-            {/* Delivery Charge */}
+            {/* Delivery Charge (Base + Per-km) */}
             <div className="rounded-xl border border-slate-200 bg-surface p-5 space-y-4">
               <div className="flex items-center justify-between gap-4">
                 <div>
-                  <h2 className="text-base font-semibold">Delivery Charge</h2>
-                  <p className="text-xs text-slate-500">Decide whether to charge a delivery fee or offer free delivery.</p>
+                  <h2 className="text-base font-semibold">Delivery Charge (Per km)</h2>
+                  <p className="text-xs text-slate-500">Set base charge and/or per-km delivery rate for this branch.</p>
                 </div>
                 <label className="flex shrink-0 items-center gap-2 text-sm font-medium cursor-pointer">
                   <input
@@ -169,11 +147,14 @@ export default function SettingsPage() {
               </div>
 
               {form.deliveryChargeEnabled && (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField label="Delivery Charge (₹)">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <FormField label="Per-km Rate (₹/km)">
+                    <TextInput type="number" step="0.5" min="0" max="200" value={form.deliveryChargePerKm ?? 0} onChange={(e) => setForm({ ...form, deliveryChargePerKm: e.target.value })} placeholder="e.g. 10" />
+                  </FormField>
+                  <FormField label="Base Fee (₹)">
                     <TextInput type="number" step="1" min="0" max="500" value={form.deliveryChargeAmount} onChange={(e) => setForm({ ...form, deliveryChargeAmount: e.target.value })} />
                   </FormField>
-                  <FormField label="Free Delivery Above ₹ (optional)">
+                  <FormField label="Free Delivery Above ₹">
                     <TextInput type="number" step="1" min="0" value={form.freeDeliveryAbove} onChange={(e) => setForm({ ...form, freeDeliveryAbove: e.target.value })} placeholder="e.g. 499" />
                   </FormField>
                 </div>

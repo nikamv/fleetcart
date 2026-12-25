@@ -11,6 +11,14 @@ export const kitchensRouter = createCrudRouter({
   searchFields: ['name', 'code', 'city'],
   orderBy: { createdAt: 'desc' },
   include: { _count: { select: { staffAccess: true } } },
+  toData(body) {
+    const data = { ...body };
+    if (body.gstPercent != null) {
+      data.gstEnabled = Number(body.gstPercent) > 0;
+      data.gstMode = 'EXCLUDE';
+    }
+    return data;
+  },
 });
 
 const staffSchema = z.object({

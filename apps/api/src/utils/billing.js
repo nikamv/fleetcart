@@ -20,7 +20,7 @@ export function getDiscountedBasePrice(product, kitchen) {
   return { basePrice, discountPercent, discountedBasePrice, discountPerUnit };
 }
 
-export function calculateKitchenBill({ kitchen, lineItems }) {
+export function calculateKitchenBill({ kitchen, lineItems, distanceKm = 0 }) {
   let subtotalAmount = 0;
   let discountAmount = 0;
 
@@ -35,8 +35,8 @@ export function calculateKitchenBill({ kitchen, lineItems }) {
   subtotalAmount = round2(subtotalAmount);
   discountAmount = round2(discountAmount);
 
-  const gstEnabled = Boolean(kitchen?.gstEnabled);
   const gstPercent = Math.max(0, Number(kitchen?.gstPercent || 0));
+  const gstEnabled = Boolean(kitchen?.gstEnabled) && gstPercent > 0;
   const gstMode = !gstEnabled ? 'NONE' : (kitchen?.gstMode === 'INCLUDE' ? 'INCLUDE' : 'EXCLUDE');
   const gstAmount = !gstEnabled
     ? 0
@@ -46,11 +46,14 @@ export function calculateKitchenBill({ kitchen, lineItems }) {
 
   const deliveryEnabled = Boolean(kitchen?.deliveryChargeEnabled);
   const freeAbove = kitchen?.freeDeliveryAbove != null ? Number(kitchen.freeDeliveryAbove) : null;
+  const baseDelivery = Number(kitchen?.deliveryChargeAmount || 0);
+  const perKmRate = Number(kitchen?.deliveryChargePerKm || 0);
+  const distKm = Math.max(0, Number(distanceKm || 0));
   const deliveryCharge = !deliveryEnabled
     ? 0
     : freeAbove != null && freeAbove > 0 && subtotalAmount >= freeAbove
       ? 0
-      : round2(Number(kitchen?.deliveryChargeAmount || 0));
+      : round2(baseDelivery + distKm * perKmRate);
 
   const totalAmount = round2(subtotalAmount + (gstMode === 'EXCLUDE' ? gstAmount : 0) + deliveryCharge);
 

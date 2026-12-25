@@ -200,10 +200,11 @@ model KcKitchen {
   prepTimeMins          Int      @default(30) @map("prep_time_mins")
   discountPercent       Decimal  @default(0) @map("discount_percent") @db.Decimal(5, 2)
   gstEnabled            Boolean  @default(false) @map("gst_enabled")
-  gstPercent            Decimal  @default(5) @map("gst_percent") @db.Decimal(5, 2)
+  gstPercent            Decimal  @default(0) @map("gst_percent") @db.Decimal(5, 2)
   gstMode               String   @default("EXCLUDE") @map("gst_mode")
   deliveryChargeEnabled Boolean  @default(false) @map("delivery_charge_enabled")
   deliveryChargeAmount  Decimal  @default(0) @map("delivery_charge_amount") @db.Decimal(10, 2)
+  deliveryChargePerKm   Decimal  @default(0) @map("delivery_charge_per_km") @db.Decimal(10, 2)
   freeDeliveryAbove     Decimal? @map("free_delivery_above") @db.Decimal(10, 2)
   commissionPct         Decimal  @default(15) @map("commission_pct") @db.Decimal(5, 2)
   latitude              Float?

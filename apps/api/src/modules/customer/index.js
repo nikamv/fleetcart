@@ -11,6 +11,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { wrap } from '../../utils/asyncHandler.js';
 import { writeMobileLog } from '../../utils/mobileLogger.js';
 import { calculateKitchenBill, formatEtaLabel, getDiscountedBasePrice, round2 } from '../../utils/billing.js';
+import { haversineKm } from '../../utils/geo.js';
 import { parsePagination } from '../../utils/pagination.js';
 import { deductStockAtomic } from '../../utils/atomic.js';
 import { toPublicCustomer } from './auth.service.js';
@@ -249,7 +250,7 @@ const cartItemSchema = z.object({
   optionIds: z.array(z.string().uuid()).default([]),
 });
 
-async function buildKitchenOrderBuckets(businessId, items, orderType = 'B2C') {
+async function buildKitchenOrderBuckets(businessId, items, orderType = 'B2C', coords = {}) {
   const productIds = [...new Set(items.map((i) => i.productId))];
   const products = await prisma.coMeal.findMany({
     where: { id: { in: productIds }, businessId, isActive: true },
@@ -345,7 +346,16 @@ async function buildKitchenOrderBuckets(businessId, items, orderType = 'B2C') {
   let etaLabel = '25-35 mins';
 
   for (const bucket of byKitchen.values()) {
-    bucket.bill = calculateKitchenBill({ kitchen: bucket.kitchen, lineItems: bucket.lineItems });
+    let distanceKm = 0;
+    if (
+      coords?.deliveryLat != null &&
+      coords?.deliveryLng != null &&
+      bucket.kitchen?.latitude != null &&
+      bucket.kitchen?.longitude != null
+    ) {
+      distanceKm = haversineKm(bucket.kitchen.latitude, bucket.kitchen.longitude, coords.deliveryLat, coords.deliveryLng);
+    }
+    bucket.bill = calculateKitchenBill({ kitchen: bucket.kitchen, lineItems: bucket.lineItems, distanceKm });
     subtotalAmount = round2(subtotalAmount + bucket.bill.subtotalAmount);
     discountAmount = round2(discountAmount + bucket.bill.discountAmount);
     gstAmount = round2(gstAmount + bucket.bill.gstAmount);
@@ -366,8 +376,18 @@ async function buildKitchenOrderBuckets(businessId, items, orderType = 'B2C') {
   };
 }
 
-router.post('/checkout-quote', validate({ body: z.object({ orderType: z.enum(['B2C', 'B2B']).default('B2C'), items: z.array(cartItemSchema).min(1) }) }), wrap(async (req, res) => {
-  const { quote } = await buildKitchenOrderBuckets(req.auth.businessId, req.body.items, req.body.orderType);
+router.post('/checkout-quote', validate({
+  body: z.object({
+    orderType: z.enum(['B2C', 'B2B']).default('B2C'),
+    deliveryLat: z.coerce.number().min(-90).max(90).nullish(),
+    deliveryLng: z.coerce.number().min(-180).max(180).nullish(),
+    items: z.array(cartItemSchema).min(1),
+  }),
+}), wrap(async (req, res) => {
+  const { quote } = await buildKitchenOrderBuckets(req.auth.businessId, req.body.items, req.body.orderType, {
+    deliveryLat: req.body.deliveryLat,
+    deliveryLng: req.body.deliveryLng,
+  });
   res.json({ success: true, data: quote });
 }));
 
@@ -375,6 +395,8 @@ const placeOrderSchema = z.object({
   orderType: z.enum(['B2C', 'B2B']).default('B2C'),
   deliveryAddress: z.string().trim().min(5, 'Enter your delivery address').max(300),
   deliveryLocationUrl: z.string().trim().max(500).nullish(),
+  deliveryLat: z.coerce.number().min(-90).max(90).nullish(),
+  deliveryLng: z.coerce.number().min(-180).max(180).nullish(),
   deliverySlot: z.string().trim().min(2).max(80).default('25-35 mins'),
   paymentMethod: z.string().trim().min(2).max(50).default('COD'),
   paymentProvider: z.string().trim().max(50).optional(),
@@ -435,7 +457,7 @@ router.post('/payments/create-intent', validate({
 router.post('/orders', validate({ body: placeOrderSchema }), wrap(async (req, res) => {
   const { businessId, userId } = req.auth;
   const {
-    orderType, deliveryAddress, deliveryLocationUrl, deliverySlot, paymentMethod, paymentProvider,
+    orderType, deliveryAddress, deliveryLocationUrl, deliveryLat, deliveryLng, deliverySlot, paymentMethod, paymentProvider,
     transactionRef, razorpayOrderId, razorpayPaymentId, razorpaySignature, items,
   } = req.body;
   const isOnline = paymentMethod.toUpperCase().includes('ONLINE') || paymentMethod.toUpperCase().includes('UPI');
@@ -459,7 +481,10 @@ router.post('/orders', validate({ body: placeOrderSchema }), wrap(async (req, re
   const customer = await prisma.csUser.findUnique({ where: { id: userId }, select: { locationUrl: true } });
   const resolvedLocationUrl = deliveryLocationUrl || customer?.locationUrl || null;
 
-  const { byKitchen, stockDecrements, byId } = await buildKitchenOrderBuckets(businessId, items, orderType);
+  const { byKitchen, stockDecrements, byId } = await buildKitchenOrderBuckets(businessId, items, orderType, {
+    deliveryLat,
+    deliveryLng,
+  });
   const atomicItems = [...stockDecrements.entries()].map(([productId, quantity]) => ({
     productId,
     quantity,
