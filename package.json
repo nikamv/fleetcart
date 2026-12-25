@@ -1,9 +1,9 @@
 {
-  "name": "gymfuel",
+  "name": "fleetcart",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "GYMFUEL - fitness meal planning and cloud kitchen management platform (JavaScript monorepo)",
+  "description": "FleetCart - fitness meal planning and cloud kitchen management platform (JavaScript monorepo)",
   "workspaces": [
     "apps/api",
     "apps/owner-web",

@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const CART_STORAGE_KEY = '@gymfuel_cart_v1';
+const CART_STORAGE_KEY = '@FleetCart_cart_v1';
 const CartContext = createContext(null);
 
 export function CartProvider({ children }) {

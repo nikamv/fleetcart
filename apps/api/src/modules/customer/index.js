@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import Razorpay from 'razorpay';
-import { ROLES } from '@gymfuel/shared';
+import { ROLES } from '@fleetcart/shared';
 import { razorpayConfig } from '../../config/env.js';
 import { prisma } from '../../database/prisma.js';
 import { authenticate, requireRole } from '../../middleware/auth.js';
@@ -35,7 +35,7 @@ router.get('/payments/checkout', (req, res) => {
 <html>
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>GYMFUEL Payment</title>
+    <title>FleetCart Payment</title>
     <style>body{margin:0;background:#0a0a0a;color:#ededed;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;text-align:center;}</style>
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   </head>
@@ -52,7 +52,7 @@ router.get('/payments/checkout', (req, res) => {
         key: ${JSON.stringify(razorpayConfig.keyId ?? '')},
         amount: ${JSON.stringify(String(amount))},
         currency: "INR",
-        name: "GYMFUEL",
+        name: "FleetCart",
         description: "Fitness Meal Order",
         order_id: ${JSON.stringify(String(orderId))},
         prefill: { name: ${JSON.stringify(escHtml(name))}, email: ${JSON.stringify(escHtml(email))}, contact: ${JSON.stringify(escHtml(contact))} },

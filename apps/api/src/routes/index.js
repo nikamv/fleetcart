@@ -18,7 +18,7 @@ router.get('/health', (_req, res) => {
   res.json({
     success: true,
     status: 'ok',
-    service: 'gymfuel-api',
+    service: 'fleetcart-api',
     version: 'v1',
     environment: env.NODE_ENV,
     timestamp: new Date().toISOString(),

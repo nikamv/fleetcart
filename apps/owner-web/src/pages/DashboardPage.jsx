@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Building2, CheckCircle2, ClipboardList, Plus, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { getHealth } from '@gymfuel/api-client';
+import { getHealth } from '@fleetcart/api-client';
 import { api } from '../lib/api.js';
 import { dateTime, money } from '../lib/format.js';
 import PageHeader from '../components/PageHeader.jsx';

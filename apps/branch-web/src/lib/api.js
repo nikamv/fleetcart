@@ -1,4 +1,4 @@
-import { createApiClient } from '@gymfuel/api-client';
+import { createApiClient } from '@fleetcart/api-client';
 import { getAccessToken, getKitchenId, setAccessToken, setKitchenId } from './token.js';
 
 export const api = createApiClient({
@@ -19,7 +19,7 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && !isLogin) {
       setAccessToken(null);
       setKitchenId(null);
-      localStorage.removeItem('gymfuel_kitchen_session');
+      localStorage.removeItem('FleetCart_kitchen_session');
       if (window.location.pathname !== '/login') window.location.assign('/login');
     }
     return Promise.reject(error);

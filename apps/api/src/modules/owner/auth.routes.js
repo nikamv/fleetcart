@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { loginSchema } from '@gymfuel/validation';
-import { ROLES } from '@gymfuel/shared';
+import { loginSchema } from '@fleetcart/validation';
+import { ROLES } from '@fleetcart/shared';
 import { validate } from '../../middleware/validate.js';
 import { authenticate, requireRole } from '../../middleware/auth.js';
 import { loginOwner, refreshOwner, getOwnerById } from './auth.service.js';

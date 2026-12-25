@@ -218,7 +218,7 @@ export default function LoginScreen({ navigation }) {
 
           <View style={styles.divider} />
           <Pressable style={styles.linkBtn} onPress={() => navigation.navigate('Register')}>
-            <Text style={styles.linkMuted}>New to GYMFUEL? <Text style={styles.linkText}>Create an account →</Text></Text>
+            <Text style={styles.linkMuted}>New to FleetCart? <Text style={styles.linkText}>Create an account →</Text></Text>
           </Pressable>
         </Animated.View>
       </ScrollView>

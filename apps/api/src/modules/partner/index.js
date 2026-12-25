@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ROLES } from '@gymfuel/shared';
+import { ROLES } from '@fleetcart/shared';
 import { prisma } from '../../database/prisma.js';
 import { authenticate, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';

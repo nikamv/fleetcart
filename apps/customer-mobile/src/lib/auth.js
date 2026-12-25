@@ -3,7 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api, setAccessToken, setOnUnauthorized } from './api';
 
 const AuthContext = createContext(null);
-const KEY = 'gymfuel_customer_session';
+const KEY = 'FleetCart_customer_session';
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);

@@ -24,7 +24,7 @@ const envSchema = z.object({
   MAIL_PASSWORD: z.string().optional(),
   MAIL_ENCRYPTION: z.string().default('tls'),
   MAIL_FROM_ADDRESS: z.string().optional(),
-  MAIL_FROM_NAME: z.string().default('GYMFUEL'),
+  MAIL_FROM_NAME: z.string().default('FleetCart'),
   BREVO_API_KEY: z.string().optional(),
   MAIL_WEBHOOK_URL: z.string().optional(),
 });

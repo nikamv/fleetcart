@@ -50,7 +50,7 @@ function MainTabs() {
         },
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'GYMFUEL Home' }} />
+      <Tab.Screen name="Home" component={HomeScreen} options={{ title: 'FleetCart Home' }} />
       <Tab.Screen name="Menu" component={MenuScreen} options={{ title: 'Menu' }} />
       <Tab.Screen name="Cart" component={CartScreen} options={{ title: 'Cart', tabBarBadge: itemCount || undefined }} />
       <Tab.Screen name="Orders" component={OrdersScreen} options={{ title: 'Orders & Delivery' }} />

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../../middleware/auth.js';
-import { ROLES } from '@gymfuel/shared';
+import { ROLES } from '@fleetcart/shared';
 import { kitchensRouter, kitchenStaffRouter } from './kitchens.routes.js';
 import businessRouter from './business.routes.js';
 import overviewRouter from './overview.routes.js';

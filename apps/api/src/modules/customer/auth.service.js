@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { ROLES } from '@gymfuel/shared';
+import { ROLES } from '@fleetcart/shared';
 import { env } from '../../config/env.js';
 import { prisma } from '../../database/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';

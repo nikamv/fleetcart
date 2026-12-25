@@ -10,7 +10,7 @@ import { setCurrency } from '../lib/format.js';
 export default function AppLayout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
-  const title = NAV_ITEMS.find((i) => i.path === pathname)?.label ?? 'GYMFUEL';
+  const title = NAV_ITEMS.find((i) => i.path === pathname)?.label ?? 'FleetCart';
   const business = useQuery({ queryKey: ['business'], queryFn: () => api.get('/owner/business').then((r) => r.data.data) });
   setCurrency(business.data?.currency);
   return (

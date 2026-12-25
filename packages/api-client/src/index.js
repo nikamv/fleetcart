@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 /**
- * Create a configured Axios instance for the GYMFUEL API.
+ * Create a configured Axios instance for the FleetCart API.
  * @param {{ baseURL: string, getAccessToken?: () => string | null }} options
  */
 export function createApiClient({ baseURL, getAccessToken }) {

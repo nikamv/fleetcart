@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const ACTIVITY_KEY = '@gymfuel_activity_v1';
+const ACTIVITY_KEY = '@FleetCart_activity_v1';
 
 export function calculateNutritionFromSteps({ steps = 8000, weightKg = 70, goal = 'Muscle gain' }) {
   const safeSteps = Math.max(0, Math.min(40000, Number(steps || 0)));

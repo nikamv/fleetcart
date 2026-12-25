@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { ROLES } from '@gymfuel/shared';
-import { emailSchema } from '@gymfuel/validation';
+import { ROLES } from '@fleetcart/shared';
+import { emailSchema } from '@fleetcart/validation';
 import { prisma } from '../../database/prisma.js';
 import { authenticate, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
@@ -312,7 +312,7 @@ const STATUS_MESSAGES = {
   CONFIRMED: ['Order Confirmed', 'Your meal order has been confirmed by the kitchen.'],
   PREPARING: ['Preparing Your Meal', 'The kitchen has started preparing your fresh meal!'],
   OUT_FOR_DELIVERY: ['Out for Delivery', 'Your meal is on the way with our delivery partner.'],
-  DELIVERED: ['Order Delivered', 'Your GYMFUEL meal has been delivered. Enjoy!'],
+  DELIVERED: ['Order Delivered', 'Your FleetCart meal has been delivered. Enjoy!'],
   CANCELLED: ['Order Cancelled', 'Your order was cancelled by the kitchen.'],
 };
 

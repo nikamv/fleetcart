@@ -1,4 +1,4 @@
-import { formatCurrency } from '@gymfuel/shared';
+import { formatCurrency } from '@fleetcart/shared';
 
 let currency = 'INR';
 export const setCurrency = (c) => { if (c) currency = c; };

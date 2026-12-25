@@ -1,5 +1,5 @@
 {
-  "name": "@gymfuel/api",
+  "name": "@fleetcart/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -19,8 +19,8 @@
     "seed": "node ../../database/prisma/seed.js"
   },
   "dependencies": {
-    "@gymfuel/shared": "*",
-    "@gymfuel/validation": "*",
+    "@fleetcart/shared": "*",
+    "@fleetcart/validation": "*",
     "@prisma/client": "^6.0.0",
     "bcrypt": "^5.1.1",
     "compression": "^1.8.2",

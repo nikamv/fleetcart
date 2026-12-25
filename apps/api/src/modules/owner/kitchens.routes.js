@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import bcrypt from 'bcrypt';
-import { createKitchenSchema, passwordSchema, emailSchema } from '@gymfuel/validation';
+import { createKitchenSchema, passwordSchema, emailSchema } from '@fleetcart/validation';
 import { createCrudRouter } from '../../utils/crud.js';
 import { assertOwned } from '../../utils/ownership.js';
 

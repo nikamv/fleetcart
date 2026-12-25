@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { loginSchema } from '@gymfuel/validation';
-import { ROLES } from '@gymfuel/shared';
+import { loginSchema } from '@fleetcart/validation';
+import { ROLES } from '@fleetcart/shared';
 import { validate } from '../../middleware/validate.js';
 import { authenticate, requireRole } from '../../middleware/auth.js';
 import { wrap } from '../../utils/asyncHandler.js';

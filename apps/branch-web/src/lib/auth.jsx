@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { setAccessToken, setKitchenId } from './token.js';
 
 const AuthContext = createContext(null);
-const STORAGE_KEY = 'gymfuel_kitchen_session';
+const STORAGE_KEY = 'FleetCart_kitchen_session';
 
 function loadSession() {
   try {

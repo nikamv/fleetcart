@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { env } from '../../config/env.js';
 import { prisma } from '../../database/prisma.js';
 import { ApiError } from '../../utils/ApiError.js';
-import { ROLES } from '@gymfuel/shared';
+import { ROLES } from '@fleetcart/shared';
 
 // Valid bcrypt hash of a random string; used to keep timing similar when the email is unknown.
 const DUMMY_HASH = '$2b$10$2nwRCPMwGnMcMDyEI891AewE5x7Cu46kqRceA8VmxVYUyFQaZB74.';

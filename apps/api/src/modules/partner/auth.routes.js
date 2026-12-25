@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { emailSchema, loginSchema, passwordSchema } from '@gymfuel/validation';
+import { emailSchema, loginSchema, passwordSchema } from '@fleetcart/validation';
 import { validate } from '../../middleware/validate.js';
 import { wrap } from '../../utils/asyncHandler.js';
 import { loginPartner, registerPartner } from './auth.service.js';

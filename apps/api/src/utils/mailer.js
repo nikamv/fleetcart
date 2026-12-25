@@ -28,12 +28,12 @@ function getTransporter() {
 export async function sendOtpEmail({ to, otp, purpose }) {
   const isRegister = purpose === 'register';
   const subject = isRegister
-    ? `Your GYMFUEL Verification Code: ${otp}`
-    : `Your GYMFUEL Login OTP: ${otp}`;
-  const title = isRegister ? 'Verify your email' : 'Sign in to GYMFUEL';
+    ? `Your FleetCart Verification Code: ${otp}`
+    : `Your FleetCart Login OTP: ${otp}`;
+  const title = isRegister ? 'Verify your email' : 'Sign in to FleetCart';
   const subtitle = isRegister
-    ? 'Use this 6-digit code to complete your GYMFUEL account registration.'
-    : 'Use this 6-digit code to sign in to your GYMFUEL account.';
+    ? 'Use this 6-digit code to complete your FleetCart account registration.'
+    : 'Use this 6-digit code to sign in to your FleetCart account.';
 
   const html = `
     <div style="font-family:Arial,sans-serif;background:#0a0a0a;color:#f5f5f5;padding:32px;border-radius:12px;max-width:480px;margin:0 auto;">
@@ -48,8 +48,8 @@ export async function sendOtpEmail({ to, otp, purpose }) {
       <p style="margin:0;font-size:12px;color:#737373;">This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>
     </div>
   `;
-  const text = `${title}\n\nYour GYMFUEL OTP is: ${otp}\nValid for 10 minutes.`;
-  const fromName = env.MAIL_FROM_NAME || 'GYMFUEL';
+  const text = `${title}\n\nYour FleetCart OTP is: ${otp}\nValid for 10 minutes.`;
+  const fromName = env.MAIL_FROM_NAME || 'FleetCart';
   const fromEmail = env.MAIL_FROM_ADDRESS || env.MAIL_USERNAME;
 
   // 1. HTTPS Webhook (e.g. Google Apps Script — works on Render Free Tier without SMTP ports)

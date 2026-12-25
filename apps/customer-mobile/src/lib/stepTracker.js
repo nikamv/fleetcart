@@ -3,7 +3,7 @@ import * as Notifications from 'expo-notifications';
 import { Pedometer } from 'expo-sensors';
 import { calculateNutritionFromSteps, loadActivityPrefs } from './fitness';
 
-const TODAY_STEPS_KEY = '@gymfuel_today_steps_v1';
+const TODAY_STEPS_KEY = '@FleetCart_today_steps_v1';
 
 const getDateKey = () => new Date().toISOString().slice(0, 10);
 

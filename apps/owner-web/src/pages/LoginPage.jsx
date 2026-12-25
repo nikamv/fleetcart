@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate, Navigate } from 'react-router-dom';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { loginSchema } from '@gymfuel/validation';
+import { loginSchema } from '@fleetcart/validation';
 import { FormField, TextInput, Button } from '../components/FormElements.jsx';
 import { useAuth } from '../lib/auth.jsx';
 
