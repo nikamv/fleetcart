@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { money } from '../lib/format.js';
@@ -80,8 +80,6 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
       })),
     })),
   } : emptyProduct()));
-  const [selectedTestOpts, setSelectedTestOpts] = useState({});
-  const [newImageUrl, setNewImageUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
 
@@ -111,56 +109,6 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
     mutationFn: (payload) => (initial?.id ? api.patch(`/branch/products/${initial.id}`, payload) : api.post('/branch/products', payload)),
     onSuccess: onSaved,
     onError: (e) => setError(e.userMessage ?? 'Failed to save product'),
-  });
-
-  // Live calculation preview: base product + any toggled customization options
-  const totals = useMemo(() => {
-    const sum = {
-      price: Number(form.basePrice || 0),
-      calories: Number(form.calories || 0),
-      proteinG: Number(form.proteinG || 0),
-      carbsG: Number(form.carbsG || 0),
-      fatG: Number(form.fatG || 0),
-    };
-    form.customizationGroups.forEach((g, gi) => {
-      g.options.forEach((o, oi) => {
-        if (selectedTestOpts[`${gi}-${oi}`]) {
-          sum.price += Number(o.priceDelta || 0);
-          sum.calories += Number(o.calories || 0);
-          sum.proteinG += Number(o.proteinG || 0);
-          sum.carbsG += Number(o.carbsG || 0);
-          sum.fatG += Number(o.fatG || 0);
-        }
-      });
-    });
-    return sum;
-  }, [form, selectedTestOpts]);
-
-  const addGroup = () => setForm((f) => ({
-    ...f,
-    customizationGroups: [...f.customizationGroups, { name: 'Add-ons', isRequired: false, maxSelect: 2, options: [{ name: '', priceDelta: 0, calories: 0, proteinG: 0, carbsG: 0, fatG: 0 }] }],
-  }));
-
-  const updateGroup = (gi, patch) => setForm((f) => ({
-    ...f,
-    customizationGroups: f.customizationGroups.map((g, idx) => (idx === gi ? { ...g, ...patch } : g)),
-  }));
-
-  const removeGroup = (gi) => setForm((f) => ({
-    ...f,
-    customizationGroups: f.customizationGroups.filter((_, idx) => idx !== gi),
-  }));
-
-  const addOption = (gi) => updateGroup(gi, {
-    options: [...form.customizationGroups[gi].options, { name: '', priceDelta: 0, calories: 0, proteinG: 0, carbsG: 0, fatG: 0 }],
-  });
-
-  const updateOption = (gi, oi, patch) => updateGroup(gi, {
-    options: form.customizationGroups[gi].options.map((o, idx) => (idx === oi ? { ...o, ...patch } : o)),
-  });
-
-  const removeOption = (gi, oi) => updateGroup(gi, {
-    options: form.customizationGroups[gi].options.filter((_, idx) => idx !== oi),
   });
 
   const submit = (e) => {
@@ -307,27 +255,14 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
           </div>
         )}
 
-        {/* Images Upload & URLs */}
+        {/* Product Images Upload */}
         <div className="space-y-2 border-t border-slate-200 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-medium">Product Images</h4>
-            <div className="flex items-center gap-2">
-              <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-100">
-                {uploading ? 'Uploading...' : 'Upload Image'}
-                <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={handleFileUpload} />
-              </label>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <TextInput value={newImageUrl} onChange={(e) => setNewImageUrl(e.target.value)} placeholder="Or paste image URL (https://...)" />
-            <Button
-              variant="secondary"
-              onClick={() => {
-                if (!newImageUrl.trim()) return;
-                setForm((f) => ({ ...f, images: [...f.images, newImageUrl.trim()] }));
-                setNewImageUrl('');
-              }}
-            >Add URL</Button>
+            <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-100">
+              {uploading ? 'Uploading...' : 'Upload Image'}
+              <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={handleFileUpload} />
+            </label>
           </div>
           {form.images.length > 0 && (
             <div className="flex flex-wrap gap-2 pt-1">
@@ -343,25 +278,6 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
               ))}
             </div>
           )}
-        </div>
-
-        {/* Dynamic Custom Attributes */}
-        <div className="space-y-2 border-t border-slate-200 pt-4">
-          <div className="flex items-center justify-between">
-            <h4 className="font-medium">Custom Attributes (Brand, Weight, Pack Size, etc.)</h4>
-            <Button variant="secondary" onClick={() => setForm((f) => ({ ...f, attributesList: [...f.attributesList, { key: '', value: '' }] }))}>
-              + Attribute
-            </Button>
-          </div>
-          {form.attributesList.map((attr, idx) => (
-            <div key={idx} className="flex items-center gap-2">
-              <TextInput placeholder="Key (e.g. Weight)" value={attr.key} onChange={(e) => setForm((f) => ({ ...f, attributesList: f.attributesList.map((a, i) => (i === idx ? { ...a, key: e.target.value } : a)) }))} />
-              <TextInput placeholder="Value (e.g. 500g)" value={attr.value} onChange={(e) => setForm((f) => ({ ...f, attributesList: f.attributesList.map((a, i) => (i === idx ? { ...a, value: e.target.value } : a)) }))} />
-              <button type="button" onClick={() => setForm((f) => ({ ...f, attributesList: f.attributesList.filter((_, i) => i !== idx) }))} className="p-1.5 text-red-400">
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
         </div>
 
         {/* Combo Builder */}
@@ -392,58 +308,7 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
           </div>
         )}
 
-        <div className="space-y-3 border-t border-slate-200 pt-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h4 className="font-medium">Customizable Add-ons / Options</h4>
-              <p className="text-xs text-slate-500">Add options with extra price and nutrition. Click the checkboxes below to test the live calculation.</p>
-            </div>
-            <Button variant="secondary" onClick={addGroup}><span className="flex items-center gap-1"><Plus size={14} /> Add Group</span></Button>
-          </div>
-
-          {form.customizationGroups.map((g, gi) => (
-            <div key={gi} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex-1 min-w-[160px]">
-                  <TextInput required value={g.name} onChange={(e) => updateGroup(gi, { name: e.target.value })} placeholder="Group name (e.g. Extra Protein)" />
-                </div>
-                <button type="button" onClick={() => addOption(gi)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs hover:bg-slate-100">+ Option</button>
-                <button type="button" onClick={() => removeGroup(gi)} className="rounded-lg p-1.5 text-red-400 hover:bg-slate-100" aria-label="Remove group"><Trash2 size={15} /></button>
-              </div>
-
-              {g.options.map((o, oi) => {
-                const key = `${gi}-${oi}`;
-                const checked = !!selectedTestOpts[key];
-                return (
-                  <div key={oi} className="grid grid-cols-12 items-center gap-2">
-                    <label className="col-span-1 flex justify-center" title="Test in calculator">
-                      <input type="checkbox" className="h-4 w-4 accent-emerald-500" checked={checked} onChange={() => setSelectedTestOpts((s) => ({ ...s, [key]: !s[key] }))} />
-                    </label>
-                    <div className="col-span-3"><TextInput required placeholder="Option name" value={o.name} onChange={(e) => updateOption(gi, oi, { name: e.target.value })} /></div>
-                    <div className="col-span-2"><TextInput type="number" step="any" placeholder="+Price" title="Price Delta" value={o.priceDelta} onChange={(e) => updateOption(gi, oi, { priceDelta: e.target.value })} /></div>
-                    <div className="col-span-2"><TextInput type="number" step="any" min="0" placeholder="+kcal" title="Calories" value={o.calories} onChange={(e) => updateOption(gi, oi, { calories: e.target.value })} /></div>
-                    <div className="col-span-1"><TextInput type="number" step="any" min="0" placeholder="P" title="Protein (g)" value={o.proteinG} onChange={(e) => updateOption(gi, oi, { proteinG: e.target.value })} /></div>
-                    <div className="col-span-1"><TextInput type="number" step="any" min="0" placeholder="C" title="Carbs (g)" value={o.carbsG} onChange={(e) => updateOption(gi, oi, { carbsG: e.target.value })} /></div>
-                    <div className="col-span-1"><TextInput type="number" step="any" min="0" placeholder="F" title="Fat (g)" value={o.fatG} onChange={(e) => updateOption(gi, oi, { fatG: e.target.value })} /></div>
-                    <button type="button" onClick={() => removeOption(gi, oi)} className="col-span-1 flex justify-center text-red-400 hover:text-red-300"><Trash2 size={14} /></button>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-
-        {/* Live Calculation Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-500/30 bg-brand-500/10 p-4">
-          <div className="flex items-center gap-2 text-sm font-medium text-brand-500">
-            <Calculator size={18} /> Live Customized Price
-          </div>
-          <div className="flex flex-wrap gap-4 text-sm">
-            <span>Total: <strong className="text-white">{money(totals.price)}</strong></span>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-6">
+        <div className="flex flex-wrap gap-6 border-t border-slate-200 pt-4">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="h-4 w-4 accent-emerald-500" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active (visible in app)
           </label>
