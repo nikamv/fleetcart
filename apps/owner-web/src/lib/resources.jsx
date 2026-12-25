@@ -14,8 +14,8 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
  * select, multiselect, checkbox, password, group, rows). Field names match the API payload keys.
  */
 export const RESOURCES = {
-  kitchens: {
-    title: 'Branches', itemLabel: 'branch', path: 'kitchens',
+  branches: {
+    title: 'Branches', itemLabel: 'branch', path: 'branches',
     description: 'Create and manage your branch locations, commission %, delivery radius, and B2B/B2C modes.',
     columns: [
       nameCol,
@@ -43,8 +43,8 @@ export const RESOURCES = {
     ],
   },
 
-  'kitchen-staff': {
-    title: 'Branch Logins', itemLabel: 'branch login', path: 'kitchen-staff',
+  'branch-staff': {
+    title: 'Branch Logins', itemLabel: 'branch login', path: 'branch-staff',
     description: 'Create login accounts for your branches. Each account can access only its assigned branch.',
     columns: [
       { key: 'fullName', header: 'Name', render: (r) => <span className="font-medium">{r.fullName}</span> },
@@ -58,7 +58,7 @@ export const RESOURCES = {
       { name: 'email', label: 'Login email', type: 'email', required: true },
       { name: 'password', label: 'Password', type: 'password', help: 'Min 8 characters. On edit, leave blank to keep the current password.' },
       { name: 'role', label: 'Role', type: 'select', required: true, default: 'KITCHEN_STAFF', options: [{ value: 'KITCHEN_MANAGER', label: 'Branch manager' }, { value: 'KITCHEN_STAFF', label: 'Branch staff' }] },
-      { name: 'kitchenIds', label: 'Assigned branches', type: 'multiselect', optionsFrom: { path: 'kitchens' }, emptyText: 'Create a branch first.' },
+      { name: 'kitchenIds', label: 'Assigned branches', type: 'multiselect', optionsFrom: { path: 'branches' }, emptyText: 'Create a branch first.' },
       active,
     ],
   },

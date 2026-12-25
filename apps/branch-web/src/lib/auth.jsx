@@ -21,7 +21,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(loadSession);
 
   const login = useCallback(async (credentials) => {
-    const res = await api.post('/kitchen/auth/login', credentials);
+    const res = await api.post('/branch/auth/login', credentials);
     const data = res.data.data;
     const activeKitchenId = data.user.kitchens?.[0]?.id ?? null;
     const next = { ...data, activeKitchenId };

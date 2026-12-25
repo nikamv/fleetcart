@@ -4,8 +4,8 @@ import {
 
 export const NAV_ITEMS = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { label: 'Branches', path: '/kitchens', icon: Building2 },
-  { label: 'Branch Logins', path: '/kitchen-staff', icon: Users },
+  { label: 'Branches', path: '/branches', icon: Building2 },
+  { label: 'Branch Logins', path: '/branch-staff', icon: Users },
   { label: 'Accounts & Payouts', path: '/accounts', icon: Landmark },
   { label: 'Customers', path: '/customers', icon: UserRound },
   { label: 'Orders', path: '/orders', icon: ClipboardList },

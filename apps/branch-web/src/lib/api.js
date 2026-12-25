@@ -8,7 +8,7 @@ export const api = createApiClient({
 
 api.interceptors.request.use((config) => {
   const kid = getKitchenId();
-  if (kid) config.headers['x-kitchen-id'] = kid;
+  if (kid) config.headers['x-branch-id'] = kid;
   return config;
 });
 

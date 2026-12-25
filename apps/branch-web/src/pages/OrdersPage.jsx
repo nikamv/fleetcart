@@ -33,16 +33,16 @@ export default function OrdersPage() {
 
   const list = useQuery({
     queryKey: ['kitchen-orders', activeKitchen?.id, statusFilter],
-    queryFn: () => api.get('/kitchen/orders', { params: statusFilter ? { status: statusFilter } : {} }).then((r) => r.data.data),
+    queryFn: () => api.get('/branch/orders', { params: statusFilter ? { status: statusFilter } : {} }).then((r) => r.data.data),
     refetchInterval: 5000,
   });
   const customers = useQuery({
     queryKey: ['kitchen-customers', activeKitchen?.id, ''],
-    queryFn: () => api.get('/kitchen/customers').then((r) => r.data.data),
+    queryFn: () => api.get('/branch/customers').then((r) => r.data.data),
   });
   const products = useQuery({
     queryKey: ['kitchen-products', activeKitchen?.id, ''],
-    queryFn: () => api.get('/kitchen/products').then((r) => r.data.data),
+    queryFn: () => api.get('/branch/products').then((r) => r.data.data),
   });
 
   const selectedProduct = useMemo(
@@ -52,7 +52,7 @@ export default function OrdersPage() {
   const computedTotal = selectedProduct ? Number(selectedProduct.basePrice) * Number(form.quantity || 1) : 0;
 
   const create = useMutation({
-    mutationFn: (payload) => api.post('/kitchen/orders', payload),
+    mutationFn: (payload) => api.post('/branch/orders', payload),
     onSuccess: () => {
       setCreating(false);
       setForm({ customerId: '', productId: '', quantity: 1 });
@@ -64,7 +64,7 @@ export default function OrdersPage() {
   });
 
   const updateStatus = useMutation({
-    mutationFn: ({ id, status }) => api.patch(`/kitchen/orders/${id}`, { status }),
+    mutationFn: ({ id, status }) => api.patch(`/branch/orders/${id}`, { status }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['kitchen-orders'] });
       qc.invalidateQueries({ queryKey: ['kitchen-products'] });

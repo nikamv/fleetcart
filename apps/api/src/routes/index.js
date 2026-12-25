@@ -4,8 +4,8 @@ import { prisma } from '../database/prisma.js';
 import { authLimiter, orderLimiter, otpLimiter, searchLimiter } from '../middleware/rateLimit.js';
 import ownerAuthRouter from '../modules/owner/auth.routes.js';
 import ownerRouter from '../modules/owner/index.js';
-import kitchenAuthRouter from '../modules/kitchen/auth.routes.js';
-import kitchenRouter from '../modules/kitchen/index.js';
+import branchAuthRouter from '../modules/branch/auth.routes.js';
+import branchRouter from '../modules/branch/index.js';
 import customerAuthRouter from '../modules/customer/auth.routes.js';
 import customerRouter from '../modules/customer/index.js';
 import partnerAuthRouter from '../modules/partner/auth.routes.js';
@@ -37,8 +37,8 @@ router.get('/health/db', async (_req, res) => {
 
 router.use('/owner/auth', authLimiter, ownerAuthRouter);
 router.use('/owner', ownerRouter);
-router.use('/kitchen/auth', authLimiter, kitchenAuthRouter);
-router.use('/kitchen', kitchenRouter);
+router.use('/branch/auth', authLimiter, branchAuthRouter);
+router.use('/branch', branchRouter);
 router.use('/customer/auth', authLimiter, customerAuthRouter);
 router.use('/customer/products', searchLimiter);
 router.use('/customer/orders', orderLimiter);

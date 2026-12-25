@@ -10,7 +10,7 @@ export default function DashboardPage() {
   const { activeKitchen } = useAuth();
   const q = useQuery({
     queryKey: ['kitchen-dashboard', activeKitchen?.id],
-    queryFn: () => api.get('/kitchen/dashboard').then((r) => r.data.data),
+    queryFn: () => api.get('/branch/dashboard').then((r) => r.data.data),
   });
   if (q.data?.currency) setCurrency(q.data.currency);
 

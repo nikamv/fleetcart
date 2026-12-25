@@ -19,7 +19,7 @@ router.use(authenticate, requireRole(ROLES.KITCHEN_MANAGER, ROLES.KITCHEN_STAFF)
 function resolveKitchenId(req) {
   const allowed = req.auth.kitchenIds ?? [];
   if (!allowed.length) throw new ApiError(403, 'NO_KITCHEN_ASSIGNED', 'No kitchen assigned to this session');
-  const requested = req.headers['x-kitchen-id'];
+  const requested = req.headers['x-branch-id'] || req.headers['x-kitchen-id'];
   if (typeof requested === 'string' && requested) {
     if (!allowed.includes(requested)) throw new ApiError(403, 'FORBIDDEN', 'You do not have access to this kitchen');
     return requested;

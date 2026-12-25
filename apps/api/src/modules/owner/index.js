@@ -15,9 +15,9 @@ const router = Router();
 router.use(authenticate, requireRole(ROLES.OWNER));
 
 router.use('/business', businessRouter);
-router.use('/kitchens', availabilityRouter);
-router.use('/kitchens', kitchensRouter);
-router.use('/kitchen-staff', kitchenStaffRouter);
+router.use('/branches', availabilityRouter);
+router.use('/branches', kitchensRouter);
+router.use('/branch-staff', kitchenStaffRouter);
 router.use('/allergens', allergensRouter);
 router.use('/ingredients', ingredientsRouter);
 router.use('/recipes', recipesRouter);

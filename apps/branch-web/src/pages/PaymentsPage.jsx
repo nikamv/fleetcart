@@ -16,12 +16,12 @@ export default function PaymentsPage() {
     queryKey: ['kitchen-payments', activeKitchen?.id, method, status],
     queryFn: () =>
       api
-        .get('/kitchen/payments', { params: { ...(method ? { method } : {}), ...(status ? { status } : {}) } })
+        .get('/branch/payments', { params: { ...(method ? { method } : {}), ...(status ? { status } : {}) } })
         .then((r) => r.data.data),
   });
 
   const markPaid = useMutation({
-    mutationFn: (id) => api.patch(`/kitchen/payments/${id}`, { status: 'PAID' }),
+    mutationFn: (id) => api.patch(`/branch/payments/${id}`, { status: 'PAID' }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['kitchen-payments'] });
       qc.invalidateQueries({ queryKey: ['kitchen-orders'] });

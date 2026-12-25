@@ -9,7 +9,7 @@ export default function WalletPage() {
 
   const wallet = useQuery({
     queryKey: ['kitchen-wallet', activeKitchen?.id],
-    queryFn: () => api.get('/kitchen/wallet').then((r) => r.data.data),
+    queryFn: () => api.get('/branch/wallet').then((r) => r.data.data),
   });
 
   return (

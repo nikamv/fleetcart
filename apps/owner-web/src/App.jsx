@@ -16,8 +16,8 @@ export default function App() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppLayout />}>
           <Route index element={<DashboardPage />} />
-          <Route path="/kitchens" element={<ResourceRoute name="kitchens" />} />
-          <Route path="/kitchen-staff" element={<ResourceRoute name="kitchen-staff" />} />
+          <Route path="/branches" element={<ResourceRoute name="branches" />} />
+          <Route path="/branch-staff" element={<ResourceRoute name="branch-staff" />} />
           <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/orders" element={<OrdersPage />} />

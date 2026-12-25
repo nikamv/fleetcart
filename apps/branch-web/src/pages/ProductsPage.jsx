@@ -98,7 +98,7 @@ function ProductModal({ initial, allProducts = [], onClose, onSaved }) {
   };
 
   const save = useMutation({
-    mutationFn: (payload) => (initial?.id ? api.patch(`/kitchen/products/${initial.id}`, payload) : api.post('/kitchen/products', payload)),
+    mutationFn: (payload) => (initial?.id ? api.patch(`/branch/products/${initial.id}`, payload) : api.post('/branch/products', payload)),
     onSuccess: onSaved,
     onError: (e) => setError(e.userMessage ?? 'Failed to save product'),
   });
@@ -423,17 +423,17 @@ export default function ProductsPage() {
 
   const list = useQuery({
     queryKey: ['kitchen-products', activeKitchen?.id, q],
-    queryFn: () => api.get('/kitchen/products', { params: q ? { q } : {} }).then((r) => r.data.data),
+    queryFn: () => api.get('/branch/products', { params: q ? { q } : {} }).then((r) => r.data.data),
     refetchInterval: 5000,
   });
 
   const remove = useMutation({
-    mutationFn: (id) => api.delete(`/kitchen/products/${id}`),
+    mutationFn: (id) => api.delete(`/branch/products/${id}`),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['kitchen-products'] }),
   });
 
   const quickStock = useMutation({
-    mutationFn: ({ id, stockQty, isSoldOut }) => api.patch(`/kitchen/products/${id}`, { stockQty, isSoldOut }),
+    mutationFn: ({ id, stockQty, isSoldOut }) => api.patch(`/branch/products/${id}`, { stockQty, isSoldOut }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['kitchen-products'] }),
   });
 

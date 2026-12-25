@@ -13,8 +13,8 @@ import EmptyState from '../components/EmptyState.jsx';
 import { ActiveBadge } from '../components/Badge.jsx';
 
 const QUICK_ACTIONS = [
-  { label: 'Add Branch', to: '/kitchens?new=1' },
-  { label: 'Create Branch Login', to: '/kitchen-staff?new=1' },
+  { label: 'Add Branch', to: '/branches?new=1' },
+  { label: 'Create Branch Login', to: '/branch-staff?new=1' },
   { label: 'View All Customers', to: '/customers' },
   { label: 'View All Orders', to: '/orders' },
 ];

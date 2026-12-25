@@ -13,7 +13,7 @@ export default function SettingsPage() {
 
   const query = useQuery({
     queryKey: ['kitchen-settings', activeKitchen?.id],
-    queryFn: () => api.get('/kitchen/settings').then((r) => r.data.data),
+    queryFn: () => api.get('/branch/settings').then((r) => r.data.data),
   });
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export default function SettingsPage() {
   }, [query.data]);
 
   const save = useMutation({
-    mutationFn: (payload) => api.patch('/kitchen/settings', payload),
+    mutationFn: (payload) => api.patch('/branch/settings', payload),
     onSuccess: () => {
       setError('');
       setSavedMsg('Kitchen settings saved!');

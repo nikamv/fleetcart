@@ -40,11 +40,11 @@ export default function CustomersPage() {
 
   const list = useQuery({
     queryKey: ['kitchen-customers', activeKitchen?.id, q],
-    queryFn: () => api.get('/kitchen/customers', { params: q ? { q } : {} }).then((r) => r.data.data),
+    queryFn: () => api.get('/branch/customers', { params: q ? { q } : {} }).then((r) => r.data.data),
   });
 
   const save = useMutation({
-    mutationFn: (payload) => (editing?.id ? api.patch(`/kitchen/customers/${editing.id}`, payload) : api.post('/kitchen/customers', payload)),
+    mutationFn: (payload) => (editing?.id ? api.patch(`/branch/customers/${editing.id}`, payload) : api.post('/branch/customers', payload)),
     onSuccess: () => {
       setEditing(null);
       qc.invalidateQueries({ queryKey: ['kitchen-customers'] });
@@ -54,7 +54,7 @@ export default function CustomersPage() {
   });
 
   const remove = useMutation({
-    mutationFn: (id) => api.delete(`/kitchen/customers/${id}`),
+    mutationFn: (id) => api.delete(`/branch/customers/${id}`),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['kitchen-customers'] });
       qc.invalidateQueries({ queryKey: ['kitchen-dashboard'] });

@@ -18,7 +18,7 @@ export function CustomersPage() {
   const [params] = useSearchParams();
   const [q, setQ] = useState('');
   const [kitchenId, setKitchenId] = useState(() => params.get('kitchenId') ?? '');
-  const kitchens = useQuery({ queryKey: ['options', 'kitchens'], queryFn: () => api.get('/owner/kitchens').then((r) => r.data.data) });
+  const kitchens = useQuery({ queryKey: ['options', 'branches'], queryFn: () => api.get('/owner/branches').then((r) => r.data.data) });
   const list = useQuery({
     queryKey: ['list', 'customers', q, kitchenId],
     queryFn: () => api.get('/owner/customers', { params: { ...(q ? { q } : {}), ...(kitchenId ? { kitchenId } : {}) } }).then((r) => r.data.data),
@@ -66,7 +66,7 @@ export function OrdersPage() {
   const [params] = useSearchParams();
   const [status, setStatus] = useState('');
   const [kitchenId, setKitchenId] = useState(() => params.get('kitchenId') ?? '');
-  const kitchens = useQuery({ queryKey: ['options', 'kitchens'], queryFn: () => api.get('/owner/kitchens').then((r) => r.data.data) });
+  const kitchens = useQuery({ queryKey: ['options', 'branches'], queryFn: () => api.get('/owner/branches').then((r) => r.data.data) });
   const list = useQuery({
     queryKey: ['list', 'orders', status, kitchenId],
     queryFn: () => api.get('/owner/orders', { params: { ...(status ? { status } : {}), ...(kitchenId ? { kitchenId } : {}) } }).then((r) => r.data.data),
