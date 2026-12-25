@@ -26,7 +26,7 @@ export function CustomersPage() {
 
   return (
     <>
-      <PageHeader title="All Customers" description="View all customers across every kitchen branch." />
+      <PageHeader title="All Customers" description="View all customers across every branch." />
       <div className="mb-4 flex flex-wrap gap-3">
         <div className="relative min-w-[240px] flex-1 max-w-sm">
           <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
@@ -34,7 +34,7 @@ export function CustomersPage() {
         </div>
         <div className="w-56">
           <Select value={kitchenId} onChange={(e) => setKitchenId(e.target.value)}>
-            <option value="">All kitchens</option>
+            <option value="">All branches</option>
             {(kitchens.data ?? []).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </Select>
         </div>
@@ -44,11 +44,11 @@ export function CustomersPage() {
       {list.isSuccess && (
         <DataTable
           emptyTitle="No customers yet"
-          emptyDescription="Customers added by any kitchen will appear here."
+          emptyDescription="Customers added by any branch will appear here."
           rows={list.data}
           columns={[
             { key: 'fullName', header: 'Name', render: (r) => <span className="font-medium">{r.fullName}</span> },
-            { key: 'kitchenName', header: 'Connected Kitchen', render: (r) => <Badge tone="blue">{r.kitchenName}</Badge> },
+            { key: 'kitchenName', header: 'Connected Branch', render: (r) => <Badge tone="blue">{r.kitchenName}</Badge> },
             { key: 'email', header: 'Email' },
             { key: 'phone', header: 'Phone', render: (r) => r.phone ?? '-' },
             { key: 'goal', header: 'Goal / Target', render: (r) => (r.goal || r.dailyCalories ? `${r.goal ?? ''}${r.goal && r.dailyCalories ? ' · ' : ''}${r.dailyCalories ? `${r.dailyCalories} kcal` : ''}` : '-') },
@@ -73,11 +73,11 @@ export function OrdersPage() {
   });
   return (
     <>
-      <PageHeader title="All Orders" description="Overview of orders across all kitchen branches." />
+      <PageHeader title="All Orders" description="Overview of orders across all branches." />
       <div className="mb-4 flex flex-wrap gap-3">
         <div className="w-56">
           <Select value={kitchenId} onChange={(e) => setKitchenId(e.target.value)}>
-            <option value="">All kitchens</option>
+            <option value="">All branches</option>
             {(kitchens.data ?? []).map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </Select>
         </div>
@@ -93,11 +93,11 @@ export function OrdersPage() {
       {list.isSuccess && (
         <DataTable
           emptyTitle="No orders yet"
-          emptyDescription="Orders created by kitchens will appear here."
+          emptyDescription="Orders created by branches will appear here."
           rows={list.data}
           columns={[
             { key: 'id', header: 'Order', render: (r) => <span className="font-mono text-xs">{r.id.slice(0, 8)}</span> },
-            { key: 'kitchenName', header: 'Kitchen', render: (r) => <Badge tone="blue">{r.kitchenName}</Badge> },
+            { key: 'kitchenName', header: 'Branch', render: (r) => <Badge tone="blue">{r.kitchenName}</Badge> },
             { key: 'customerName', header: 'Customer' },
             { key: 'totalAmount', header: 'Total', render: (r) => money(r.totalAmount) },
             { key: 'status', header: 'Status', render: (r) => <Badge tone={tone[r.status] ?? 'blue'}>{r.status.replaceAll('_', ' ')}</Badge> },

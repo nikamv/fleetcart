@@ -1,19 +1,27 @@
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, DIET_LABELS } from '../lib/theme';
 
-export default function ProductCard({ item, onCustomize, onQuickAdd }) {
-  const [qty, setQty] = useState(1);
+export default function ProductCard({ item, orderType = 'B2C', onCustomize, onQuickAdd }) {
+  const minQty = orderType === 'B2B' ? Number(item.b2bMinQty ?? 10) : 1;
+  const [qty, setQty] = useState(minQty);
+
+  useEffect(() => {
+    setQty(minQty);
+  }, [minQty]);
+
   const stock = Number(item.stockQty ?? 0);
   const soldOut = !!item.isSoldOut || stock <= 0;
   const basePrice = Number(item.basePrice ?? 0);
   const discountPct = Number(item.discountPercent ?? 0);
-  const finalPrice = Number(item.discountedPrice ?? basePrice);
+  const b2bPrice = item.b2bPrice != null ? Number(item.b2bPrice) : null;
+  const finalPrice = orderType === 'B2B' && b2bPrice != null ? b2bPrice : Number(item.discountedPrice ?? basePrice);
   const etaLabel = item.etaLabel ?? '25-35 mins';
+  const thumb = Array.isArray(item.images) && item.images.length > 0 ? item.images[0] : null;
 
-  const inc = () => setQty((q) => Math.min(Math.max(1, stock), q + 1));
-  const dec = () => setQty((q) => Math.max(1, q - 1));
+  const inc = () => setQty((q) => Math.min(Math.max(minQty, stock), q + 1));
+  const dec = () => setQty((q) => Math.max(minQty, q - 1));
 
   const quickAdd = () => {
     if (soldOut) return;
@@ -23,19 +31,32 @@ export default function ProductCard({ item, onCustomize, onQuickAdd }) {
       quantity: qty,
       optionIds: [],
       optionNames: [],
-      unitPrice: finalPrice,
+      unitPrice: Number(item.discountedPrice ?? basePrice),
+      b2bPrice,
+      b2bMinQty: Number(item.b2bMinQty ?? 10),
       unitCalories: Number(item.calories),
     });
-    setQty(1);
+    setQty(minQty);
   };
 
   return (
     <View style={[styles.card, soldOut && styles.cardSoldOut]}>
       <Pressable onPress={() => !soldOut && onCustomize(item)}>
         <View style={styles.top}>
+          {!!thumb && <Image source={{ uri: thumb }} style={styles.thumb} />}
           <View style={{ flex: 1, paddingRight: 8 }}>
             <View style={styles.titleRow}>
               <Text style={styles.name}>{item.name}</Text>
+              {!!item.productType && item.productType !== 'MEAL' && (
+                <View style={styles.typeBadge}>
+                  <Text style={styles.typeText}>{item.productType.replaceAll('_', ' ')}</Text>
+                </View>
+              )}
+              {!!item.isTrending && (
+                <View style={styles.trendBadge}>
+                  <Text style={styles.trendText}>TRENDING</Text>
+                </View>
+              )}
               {soldOut && (
                 <View style={styles.soldBadge}>
                   <Text style={styles.soldText}>SOLD OUT</Text>
@@ -54,10 +75,13 @@ export default function ProductCard({ item, onCustomize, onQuickAdd }) {
               {DIET_LABELS[item.dietType]} · {Number(item.calories)} kcal · {Number(item.proteinG)}g Protein
               {!soldOut ? ` · ⚡ ${etaLabel}` : ''}
             </Text>
+            {orderType === 'B2B' && (
+              <Text style={styles.b2bHint}>B2B Bulk · Min {minQty} units</Text>
+            )}
           </View>
           <View style={{ alignItems: 'flex-end' }}>
             <Text style={styles.price}>₹{finalPrice.toFixed(0)}</Text>
-            {discountPct > 0 && (
+            {orderType === 'B2C' && discountPct > 0 && (
               <Text style={styles.origPrice}>₹{basePrice.toFixed(0)} · {discountPct}% OFF</Text>
             )}
           </View>
@@ -99,9 +123,15 @@ export default function ProductCard({ item, onCustomize, onQuickAdd }) {
 const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderRadius: 14, padding: 14 },
   cardSoldOut: { opacity: 0.55 },
-  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 },
+  thumb: { width: 56, height: 56, borderRadius: 10, backgroundColor: COLORS.bg },
+  titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   name: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  typeBadge: { backgroundColor: 'rgba(56,189,248,0.16)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  typeText: { color: '#38bdf8', fontSize: 10, fontWeight: '700' },
+  trendBadge: { backgroundColor: 'rgba(245,158,11,0.18)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  trendText: { color: '#f59e0b', fontSize: 10, fontWeight: '800' },
+  b2bHint: { color: '#38bdf8', fontSize: 11, fontWeight: '600', marginTop: 3 },
   soldBadge: { backgroundColor: 'rgba(239,68,68,0.2)', borderColor: COLORS.danger, borderWidth: 1, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   soldText: { color: COLORS.danger, fontSize: 10, fontWeight: '800' },
   branchRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },

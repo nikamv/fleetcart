@@ -13,8 +13,8 @@ import EmptyState from '../components/EmptyState.jsx';
 import { ActiveBadge } from '../components/Badge.jsx';
 
 const QUICK_ACTIONS = [
-  { label: 'Add Kitchen Branch', to: '/kitchens?new=1' },
-  { label: 'Create Kitchen Login', to: '/kitchen-staff?new=1' },
+  { label: 'Add Branch', to: '/kitchens?new=1' },
+  { label: 'Create Branch Login', to: '/kitchen-staff?new=1' },
   { label: 'View All Customers', to: '/customers' },
   { label: 'View All Orders', to: '/orders' },
 ];
@@ -28,7 +28,7 @@ export default function DashboardPage() {
     <>
       <PageHeader
         title="Owner Dashboard"
-        description="Create kitchens and kitchen logins. View kitchen-wise sales, orders, products, and customers below."
+        description="Create branches and branch logins. View branch-wise sales, orders, products, and customers below."
         actions={<span className="text-xs text-slate-500">API: {health.isSuccess ? <span className="text-emerald-400">{health.data.status}</span> : health.isError ? <span className="text-red-400">unreachable</span> : '...'}</span>}
       />
       {dash.isLoading && <LoadingState />}
@@ -36,17 +36,17 @@ export default function DashboardPage() {
       {d && (
         <>
           <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <DashboardCard label="Total Kitchens" value={d.totalKitchens} icon={Building2} />
-            <DashboardCard label="Active Kitchens" value={d.activeKitchens} icon={CheckCircle2} />
-            <DashboardCard label="Total Customers" value={d.customers} icon={UserRound} hint="Across all kitchens" />
-            <DashboardCard label="Total Orders" value={d.orders} icon={ClipboardList} hint="Across all kitchens" />
+            <DashboardCard label="Total Branches" value={d.totalKitchens} icon={Building2} />
+            <DashboardCard label="Active Branches" value={d.activeKitchens} icon={CheckCircle2} />
+            <DashboardCard label="Total Customers" value={d.customers} icon={UserRound} hint="Across all branches" />
+            <DashboardCard label="Total Orders" value={d.orders} icon={ClipboardList} hint="Across all branches" />
           </div>
 
-          {/* Kitchen-Wise Cards */}
+          {/* Branch-Wise Cards */}
           <section className="mb-8">
-            <h3 className="mb-3 font-semibold">Kitchen-Wise Overview</h3>
+            <h3 className="mb-3 font-semibold">Branch-Wise Overview</h3>
             {!d.kitchenStats?.length ? (
-              <EmptyState title="No kitchens yet" description='Click "Add Kitchen Branch" to create your first kitchen.' />
+              <EmptyState title="No branches yet" description='Click "Add Branch" to create your first branch.' />
             ) : (
               <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {d.kitchenStats.map((k) => (

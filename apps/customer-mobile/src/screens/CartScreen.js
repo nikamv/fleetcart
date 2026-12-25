@@ -8,7 +8,7 @@ import { COLORS } from '../lib/theme';
 
 export default function CartScreen({ navigation }) {
   const { user } = useAuth();
-  const { items, updateQty, removeItem, totalPrice, totalCalories } = useCart();
+  const { items, orderType, updateQty, removeItem, totalPrice, totalCalories } = useCart();
   const [address, setAddress] = useState(user?.address ?? '');
   const [quote, setQuote] = useState(null);
   const [quoting, setQuoting] = useState(false);
@@ -27,6 +27,7 @@ export default function CartScreen({ navigation }) {
     setQuoting(true);
     api
       .post('/customer/checkout-quote', {
+        orderType,
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, optionIds: i.optionIds })),
       })
       .then((res) => {
@@ -39,7 +40,7 @@ export default function CartScreen({ navigation }) {
         if (active) setQuoting(false);
       });
     return () => { active = false; };
-  }, [items]);
+  }, [items, orderType]);
 
   const payableTotal = quote ? Number(quote.totalAmount) : totalPrice;
   const etaLabel = quote?.etaLabel ?? '25-35 mins';

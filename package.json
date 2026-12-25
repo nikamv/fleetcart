@@ -7,14 +7,15 @@
   "workspaces": [
     "apps/api",
     "apps/owner-web",
-    "apps/kitchen-web",
+    "apps/branch-web",
     "packages/*"
   ],
   "scripts": {
     "dev:api": "npm run dev -w apps/api",
     "dev:owner": "npm run dev -w apps/owner-web",
-    "dev:kitchen": "npm run dev -w apps/kitchen-web",
+    "dev:branch": "npm run dev -w apps/branch-web",
     "dev:mobile": "npm run start --prefix apps/customer-mobile",
+    "dev:partner": "npm run start --prefix apps/partner-mobile",
     "dev:mobile:tunnel": "npm run start --prefix apps/customer-mobile -- -c --tunnel ngrok",
     "build": "npm run build --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",

@@ -4,6 +4,7 @@ import { ROLES } from '@gymfuel/shared';
 import { kitchensRouter, kitchenStaffRouter } from './kitchens.routes.js';
 import businessRouter from './business.routes.js';
 import overviewRouter from './overview.routes.js';
+import settlementsRouter from './settlements.routes.js';
 import { ingredientsRouter, allergensRouter } from '../ingredients/ingredients.routes.js';
 import { recipesRouter } from '../recipes/recipes.routes.js';
 import { mealsRouter, mealCategoriesRouter, availabilityRouter } from '../meals/meals.routes.js';
@@ -25,6 +26,7 @@ router.use('/meals', mealsRouter);
 router.use('/diet-templates', dietTemplatesRouter);
 router.use('/subscription-plans', subscriptionPlansRouter);
 router.use('/delivery-slots', deliverySlotsRouter);
+router.use('/', settlementsRouter);
 router.use('/', overviewRouter);
 
 export default router;

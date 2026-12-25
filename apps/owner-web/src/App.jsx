@@ -6,6 +6,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import PlaceholderPage from './pages/PlaceholderPage.jsx';
 import BusinessSettingsPage from './pages/BusinessSettingsPage.jsx';
 import ResourceRoute from './pages/ResourceRoute.jsx';
+import AccountsPage from './pages/AccountsPage.jsx';
 import { CustomersPage, OrdersPage } from './pages/ListPages.jsx';
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
           <Route index element={<DashboardPage />} />
           <Route path="/kitchens" element={<ResourceRoute name="kitchens" />} />
           <Route path="/kitchen-staff" element={<ResourceRoute name="kitchen-staff" />} />
+          <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/business-settings" element={<BusinessSettingsPage />} />

@@ -5,6 +5,7 @@ import { validate } from '../middleware/validate.js';
 import { ApiError } from './ApiError.js';
 import { wrap } from './asyncHandler.js';
 import { audit } from './audit.js';
+import { parsePagination } from './pagination.js';
 
 const idParams = z.object({ id: z.string().uuid('Invalid id') });
 
@@ -31,12 +32,16 @@ export function createCrudRouter(cfg) {
   router.get('/', wrap(async (req, res) => {
     const { businessId } = req.auth;
     const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const { skip, take, meta } = parsePagination(req.query);
     const where = {
       businessId,
       ...(q ? { OR: searchFields.map((f) => ({ [f]: { contains: q, mode: 'insensitive' } })) } : {}),
     };
-    const rows = await db().findMany({ where, include, orderBy });
-    res.json({ success: true, data: rows.map(serialize) });
+    const [rows, total] = await Promise.all([
+      db().findMany({ where, include, orderBy, skip, take }),
+      db().count({ where }),
+    ]);
+    res.json({ success: true, data: rows.map(serialize), pagination: meta(total) });
   }));
 
   router.get('/:id', validate({ params: idParams }), wrap(async (req, res) => {

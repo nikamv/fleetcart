@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ClipboardList, CreditCard, LayoutDashboard, LogOut, Menu, Settings, UtensilsCrossed, UserRound } from 'lucide-react';
+import { ClipboardList, CreditCard, LayoutDashboard, LogOut, Menu, Settings, UtensilsCrossed, UserRound, Wallet } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 
 const NAV = [
@@ -9,6 +9,7 @@ const NAV = [
   { label: 'Customers', path: '/customers', icon: UserRound },
   { label: 'Orders', path: '/orders', icon: ClipboardList },
   { label: 'Payments', path: '/payments', icon: CreditCard },
+  { label: 'Wallet', path: '/wallet', icon: Wallet },
   { label: 'Settings', path: '/settings', icon: Settings },
 ];
 
@@ -16,7 +17,7 @@ export default function Layout() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const { user, kitchens, activeKitchen, switchKitchen, logout } = useAuth();
-  const title = NAV.find((i) => i.path === pathname)?.label ?? 'Kitchen';
+  const title = NAV.find((i) => i.path === pathname)?.label ?? 'Branch';
 
   const link = ({ isActive }) =>
     `flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition ${
@@ -28,10 +29,10 @@ export default function Layout() {
       {open && <div className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={() => setOpen(false)} />}
       <aside className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-slate-200 bg-black p-4 transition-transform lg:static lg:translate-x-0 ${open ? 'translate-x-0' : '-translate-x-full'}`}>
         <div className="mb-1 px-3 text-xl font-bold tracking-wide text-white">
-          GYM<span className="text-brand-500">FUEL</span>
+          FLEET<span className="text-brand-500">CART</span>
         </div>
         <div className="mb-6 px-3 text-xs text-slate-400">
-          Kitchen Portal {activeKitchen ? `· ${activeKitchen.name}` : ''}
+          Branch Portal {activeKitchen ? `· ${activeKitchen.name}` : ''}
         </div>
         <nav className="flex-1 space-y-1">
           {NAV.map(({ label, path, icon: Icon }) => (

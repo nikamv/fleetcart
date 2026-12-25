@@ -7,11 +7,22 @@ import { useAuth } from '../lib/auth.jsx';
 import { DIET_LABELS, money, num } from '../lib/format.js';
 import { ActiveBadge, Badge, Button, EmptyState, ErrorState, FormField, LoadingState, Modal, PageHeader, Select, TextInput } from '../components/UI.jsx';
 
+const PRODUCT_TYPES = ['MEAL', 'GROCERY', 'SUPPLEMENT', 'B2B_BULK', 'COMBO'];
+
 const emptyProduct = () => ({
   name: '',
   description: '',
+  productType: 'MEAL',
   dietType: 'VEG',
   basePrice: 199,
+  b2bPrice: '',
+  b2bMinQty: 10,
+  isB2BOnly: false,
+  isCombo: false,
+  isTrending: false,
+  images: [],
+  attributesList: [],
+  comboItems: [],
   discountPercent: 0,
   calories: 400,
   proteinG: 30,
@@ -23,10 +34,21 @@ const emptyProduct = () => ({
   customizationGroups: [],
 });
 
-function ProductModal({ initial, onClose, onSaved }) {
+function ProductModal({ initial, allProducts = [], onClose, onSaved }) {
   const [form, setForm] = useState(() => (initial?.id ? {
     ...initial,
+    productType: initial.productType ?? 'MEAL',
     basePrice: Number(initial.basePrice),
+    b2bPrice: initial.b2bPrice != null ? Number(initial.b2bPrice) : '',
+    b2bMinQty: Number(initial.b2bMinQty ?? 10),
+    isB2BOnly: !!initial.isB2BOnly,
+    isCombo: !!initial.isCombo,
+    isTrending: !!initial.isTrending,
+    images: Array.isArray(initial.images) ? initial.images : [],
+    attributesList: initial.attributes && typeof initial.attributes === 'object'
+      ? Object.entries(initial.attributes).map(([key, value]) => ({ key, value: String(value ?? '') }))
+      : [],
+    comboItems: (initial.comboItems ?? []).map((c) => ({ childProductId: c.childProductId, quantity: Number(c.quantity || 1) })),
     discountPercent: Number(initial.discountPercent ?? 0),
     calories: Number(initial.calories),
     proteinG: Number(initial.proteinG),
@@ -49,7 +71,31 @@ function ProductModal({ initial, onClose, onSaved }) {
     })),
   } : emptyProduct()));
   const [selectedTestOpts, setSelectedTestOpts] = useState({});
+  const [newImageUrl, setNewImageUrl] = useState('');
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+
+  const handleFileUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploading(true);
+    setError('');
+    try {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const resp = await api.post('/uploads/image', { dataUrl, filename: file.name });
+      setForm((f) => ({ ...f, images: [...f.images, resp.data.data.url] }));
+    } catch (err) {
+      setError(err.userMessage ?? 'Image upload failed');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
 
   const save = useMutation({
     mutationFn: (payload) => (initial?.id ? api.patch(`/kitchen/products/${initial.id}`, payload) : api.post('/kitchen/products', payload)),
@@ -110,11 +156,25 @@ function ProductModal({ initial, onClose, onSaved }) {
   const submit = (e) => {
     e.preventDefault();
     setError('');
+    const attributes = {};
+    for (const row of form.attributesList) {
+      if (row.key?.trim()) attributes[row.key.trim()] = row.value;
+    }
+    const isCombo = form.productType === 'COMBO' || !!form.isCombo;
     save.mutate({
       name: form.name,
       description: form.description || null,
+      productType: form.productType,
       dietType: form.dietType,
       basePrice: Number(form.basePrice || 0),
+      b2bPrice: form.b2bPrice !== '' && form.b2bPrice != null ? Number(form.b2bPrice) : null,
+      b2bMinQty: Number(form.b2bMinQty || 10),
+      isB2BOnly: !!form.isB2BOnly,
+      isCombo,
+      isTrending: !!form.isTrending,
+      images: form.images,
+      attributes,
+      comboItems: isCombo ? form.comboItems.filter((c) => c.childProductId) : [],
       discountPercent: Number(form.discountPercent || 0),
       calories: Number(form.calories || 0),
       proteinG: Number(form.proteinG || 0),
@@ -128,14 +188,19 @@ function ProductModal({ initial, onClose, onSaved }) {
   };
 
   return (
-    <Modal title={initial?.id ? 'Edit Product' : 'Create Customizable Product'} onClose={onClose} wide>
+    <Modal title={initial?.id ? 'Edit Product' : 'Create Dynamic Product'} onClose={onClose} wide>
       <form onSubmit={submit} className="space-y-5">
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <FormField label="Product Name *">
               <TextInput required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Grilled Chicken Power Bowl" />
             </FormField>
           </div>
+          <FormField label="Product Type">
+            <Select value={form.productType} onChange={(e) => setForm({ ...form, productType: e.target.value, isCombo: e.target.value === 'COMBO' ? true : form.isCombo })}>
+              {PRODUCT_TYPES.map((t) => <option key={t} value={t}>{t.replaceAll('_', ' ')}</option>)}
+            </Select>
+          </FormField>
           <FormField label="Diet Type">
             <Select value={form.dietType} onChange={(e) => setForm({ ...form, dietType: e.target.value })}>
               {Object.entries(DIET_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -143,9 +208,16 @@ function ProductModal({ initial, onClose, onSaved }) {
           </FormField>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-6">
-          <FormField label="Base Price *">
+        {/* B2C + B2B Pricing & Stock */}
+        <div className="grid gap-4 sm:grid-cols-5">
+          <FormField label="B2C Price *">
             <TextInput type="number" step="any" min="0" required value={form.basePrice} onChange={(e) => setForm({ ...form, basePrice: e.target.value })} />
+          </FormField>
+          <FormField label="B2B Bulk Price">
+            <TextInput type="number" step="any" min="0" placeholder="Optional" value={form.b2bPrice} onChange={(e) => setForm({ ...form, b2bPrice: e.target.value })} />
+          </FormField>
+          <FormField label="B2B Min Qty">
+            <TextInput type="number" step="1" min="1" value={form.b2bMinQty} onChange={(e) => setForm({ ...form, b2bMinQty: e.target.value })} />
           </FormField>
           <FormField label="Discount (%)">
             <TextInput type="number" step="0.5" min="0" max="95" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} />
@@ -153,6 +225,9 @@ function ProductModal({ initial, onClose, onSaved }) {
           <FormField label="Stock Qty *">
             <TextInput type="number" step="1" min="0" required value={form.stockQty} onChange={(e) => setForm({ ...form, stockQty: e.target.value, isSoldOut: Number(e.target.value) <= 0 })} />
           </FormField>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-4">
           <FormField label="Calories (kcal)">
             <TextInput type="number" step="any" min="0" value={form.calories} onChange={(e) => setForm({ ...form, calories: e.target.value })} />
           </FormField>
@@ -166,6 +241,91 @@ function ProductModal({ initial, onClose, onSaved }) {
             <TextInput type="number" step="any" min="0" value={form.fatG} onChange={(e) => setForm({ ...form, fatG: e.target.value })} />
           </FormField>
         </div>
+
+        {/* Images Upload & URLs */}
+        <div className="space-y-2 border-t border-slate-200 pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-medium">Product Images</h4>
+            <div className="flex items-center gap-2">
+              <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-100">
+                {uploading ? 'Uploading...' : 'Upload Image'}
+                <input type="file" accept="image/*" className="hidden" disabled={uploading} onChange={handleFileUpload} />
+              </label>
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <TextInput value={newImageUrl} onChange={(e) => setNewImageUrl(e.target.value)} placeholder="Or paste image URL (https://...)" />
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (!newImageUrl.trim()) return;
+                setForm((f) => ({ ...f, images: [...f.images, newImageUrl.trim()] }));
+                setNewImageUrl('');
+              }}
+            >Add URL</Button>
+          </div>
+          {form.images.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-1">
+              {form.images.map((url, idx) => (
+                <div key={idx} className="relative h-16 w-16 overflow-hidden rounded-lg border border-slate-300 bg-slate-100">
+                  <img src={url} alt="" className="h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, images: f.images.filter((_, i) => i !== idx) }))}
+                    className="absolute right-0.5 top-0.5 rounded bg-black/70 px-1 text-[10px] text-white"
+                  >x</button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Dynamic Custom Attributes */}
+        <div className="space-y-2 border-t border-slate-200 pt-4">
+          <div className="flex items-center justify-between">
+            <h4 className="font-medium">Custom Attributes (Brand, Weight, Pack Size, etc.)</h4>
+            <Button variant="secondary" onClick={() => setForm((f) => ({ ...f, attributesList: [...f.attributesList, { key: '', value: '' }] }))}>
+              + Attribute
+            </Button>
+          </div>
+          {form.attributesList.map((attr, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <TextInput placeholder="Key (e.g. Weight)" value={attr.key} onChange={(e) => setForm((f) => ({ ...f, attributesList: f.attributesList.map((a, i) => (i === idx ? { ...a, key: e.target.value } : a)) }))} />
+              <TextInput placeholder="Value (e.g. 500g)" value={attr.value} onChange={(e) => setForm((f) => ({ ...f, attributesList: f.attributesList.map((a, i) => (i === idx ? { ...a, value: e.target.value } : a)) }))} />
+              <button type="button" onClick={() => setForm((f) => ({ ...f, attributesList: f.attributesList.filter((_, i) => i !== idx) }))} className="p-1.5 text-red-400">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* Combo Builder */}
+        {(form.productType === 'COMBO' || form.isCombo) && (
+          <div className="space-y-2 rounded-lg border border-purple-500/30 bg-purple-500/5 p-3">
+            <div className="flex items-center justify-between">
+              <h4 className="font-medium text-purple-300">Combo Bundle Items</h4>
+              <Button variant="secondary" onClick={() => setForm((f) => ({ ...f, comboItems: [...f.comboItems, { childProductId: '', quantity: 1 }] }))}>
+                + Add Product to Combo
+              </Button>
+            </div>
+            {form.comboItems.map((ci, idx) => (
+              <div key={idx} className="flex items-center gap-2">
+                <Select value={ci.childProductId} onChange={(e) => setForm((f) => ({ ...f, comboItems: f.comboItems.map((c, i) => (i === idx ? { ...c, childProductId: e.target.value } : c)) }))}>
+                  <option value="">Select product...</option>
+                  {allProducts.filter((ap) => ap.id !== initial?.id).map((ap) => (
+                    <option key={ap.id} value={ap.id}>{ap.name} ({money(ap.basePrice)})</option>
+                  ))}
+                </Select>
+                <div className="w-24">
+                  <TextInput type="number" min="1" value={ci.quantity} onChange={(e) => setForm((f) => ({ ...f, comboItems: f.comboItems.map((c, i) => (i === idx ? { ...c, quantity: e.target.value } : c)) }))} />
+                </div>
+                <button type="button" onClick={() => setForm((f) => ({ ...f, comboItems: f.comboItems.filter((_, i) => i !== idx) }))} className="p-1.5 text-red-400">
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div className="space-y-3 border-t border-slate-200 pt-4">
           <div className="flex items-center justify-between">
@@ -225,6 +385,15 @@ function ProductModal({ initial, onClose, onSaved }) {
         <div className="flex flex-wrap gap-6">
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="h-4 w-4 accent-emerald-500" checked={form.isActive} onChange={(e) => setForm({ ...form, isActive: e.target.checked })} /> Active (visible in app)
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4 accent-amber-500" checked={form.isTrending} onChange={(e) => setForm({ ...form, isTrending: e.target.checked })} /> Trending
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4 accent-purple-500" checked={form.isCombo} onChange={(e) => setForm({ ...form, isCombo: e.target.checked })} /> Combo Bundle
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4 accent-sky-500" checked={form.isB2BOnly} onChange={(e) => setForm({ ...form, isB2BOnly: e.target.checked })} /> B2B Only
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="h-4 w-4 accent-red-500" checked={form.isSoldOut} onChange={(e) => setForm({ ...form, isSoldOut: e.target.checked })} /> Mark Sold Out
@@ -352,7 +521,7 @@ export default function ProductsPage() {
         </div>
       )}
 
-      {editing && <ProductModal initial={editing} onClose={() => setEditing(null)} onSaved={refresh} />}
+      {editing && <ProductModal initial={editing} allProducts={list.data ?? []} onClose={() => setEditing(null)} onSaved={refresh} />}
     </>
   );
 }

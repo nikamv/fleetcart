@@ -85,7 +85,7 @@ export default function OrdersPage() {
     <>
       <PageHeader
         title="Orders"
-        description="Manage orders for customers connected to this kitchen."
+        description="Manage orders for customers connected to this branch."
         actions={<Button onClick={() => { setError(''); setCreating(true); }}><span className="flex items-center gap-1"><Plus size={16} /> New Order</span></Button>}
       />
       <div className="mb-4 max-w-xs">

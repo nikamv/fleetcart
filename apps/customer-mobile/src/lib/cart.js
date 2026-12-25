@@ -6,6 +6,7 @@ const CartContext = createContext(null);
 
 export function CartProvider({ children }) {
   const [items, setItems] = useState([]);
+  const [orderType, setOrderType] = useState('B2C'); // 'B2C' | 'B2B'
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
@@ -62,15 +63,16 @@ export function CartProvider({ children }) {
     let totalCalories = 0;
     let itemCount = 0;
     for (const i of items) {
-      totalPrice += i.unitPrice * i.quantity;
+      const effectiveUnit = orderType === 'B2B' && i.b2bPrice != null ? Number(i.b2bPrice) : Number(i.unitPrice);
+      totalPrice += effectiveUnit * i.quantity;
       totalCalories += i.unitCalories * i.quantity;
       itemCount += i.quantity;
     }
     return { totalPrice, totalCalories, itemCount };
-  }, [items]);
+  }, [items, orderType]);
 
   return (
-    <CartContext.Provider value={{ items, hydrated, addItem, updateQty, removeItem, clearCart, ...summary }}>
+    <CartContext.Provider value={{ items, orderType, setOrderType, hydrated, addItem, updateQty, removeItem, clearCart, ...summary }}>
       {children}
     </CartContext.Provider>
   );

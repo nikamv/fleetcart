@@ -24,4 +24,11 @@ export const createKitchenSchema = z.object({
   addressLine: z.string().trim().max(255).nullish(),
   city: z.string().trim().max(100).nullish(),
   phone: z.string().trim().max(30).nullish(),
+  commissionPct: z.coerce.number().min(0).max(100).default(15),
+  latitude: z.coerce.number().min(-90).max(90).nullish(),
+  longitude: z.coerce.number().min(-180).max(180).nullish(),
+  deliveryRadiusKm: z.coerce.number().min(0.5).max(100).default(10),
+  supportsB2B: z.boolean().default(true),
+  supportsB2C: z.boolean().default(true),
+  imageUrl: z.string().trim().max(500).nullish(),
 });

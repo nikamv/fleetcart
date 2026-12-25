@@ -7,6 +7,7 @@ import ProductsPage from './pages/ProductsPage.jsx';
 import CustomersPage from './pages/CustomersPage.jsx';
 import OrdersPage from './pages/OrdersPage.jsx';
 import PaymentsPage from './pages/PaymentsPage.jsx';
+import WalletPage from './pages/WalletPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 
 function Protected() {
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/customers" element={<CustomersPage />} />
           <Route path="/orders" element={<OrdersPage />} />
           <Route path="/payments" element={<PaymentsPage />} />
+          <Route path="/wallet" element={<WalletPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>

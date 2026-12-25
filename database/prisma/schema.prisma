@@ -30,9 +30,40 @@ enum OrderStatus {
   PENDING
   CONFIRMED
   PREPARING
+  PICKED_UP
   OUT_FOR_DELIVERY
   DELIVERED
   CANCELLED
+}
+
+enum ProductType {
+  MEAL
+  GROCERY
+  SUPPLEMENT
+  B2B_BULK
+  COMBO
+}
+
+enum OrderType {
+  B2C
+  B2B
+}
+
+enum DispatchStatus {
+  PINGED
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum LedgerStatus {
+  PENDING
+  PAID
+}
+
+enum PayoutTargetType {
+  BRANCH
+  PARTNER
 }
 
 enum BillingCycle {
@@ -98,6 +129,10 @@ model OwBusiness {
   deliverySlots     CoDeliverySlot[]
   customers         CsUser[]
   orders            CoOrder[]
+  deliveryPartners  DeliveryPartner[]
+  branchLedgers     BranchLedger[]
+  partnerLedgers    PartnerLedger[]
+  payoutBatches     PayoutBatch[]
 
   @@map("ow_businesses")
 }
@@ -152,16 +187,25 @@ model KcKitchen {
   deliveryChargeEnabled Boolean  @default(false) @map("delivery_charge_enabled")
   deliveryChargeAmount  Decimal  @default(0) @map("delivery_charge_amount") @db.Decimal(10, 2)
   freeDeliveryAbove     Decimal? @map("free_delivery_above") @db.Decimal(10, 2)
+  commissionPct         Decimal  @default(15) @map("commission_pct") @db.Decimal(5, 2)
+  latitude              Float?
+  longitude             Float?
+  deliveryRadiusKm      Float    @default(10) @map("delivery_radius_km")
+  supportsB2B           Boolean  @default(true) @map("supports_b2b")
+  supportsB2C           Boolean  @default(true) @map("supports_b2c")
+  imageUrl              String?  @map("image_url")
+  ratingAvg             Decimal  @default(4.5) @map("rating_avg") @db.Decimal(3, 2)
   isActive              Boolean  @default(true) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  business     OwBusiness       @relation(fields: [businessId], references: [id])
-  staffAccess  KcStaffKitchen[]
+  business         OwBusiness           @relation(fields: [businessId], references: [id])
+  staffAccess      KcStaffKitchen[]
   mealAvailability KcMealAvailability[]
-  meals        CoMeal[]
-  customers    CsUser[]
-  orders       CoOrder[]
+  meals            CoMeal[]
+  customers        CsUser[]
+  orders           CoOrder[]
+  ledgers          BranchLedger[]
 
   @@unique([businessId, code])
   @@index([businessId, isActive])
@@ -326,24 +370,33 @@ model CoMealCategory {
 }
 
 model CoMeal {
-  id          String   @id @default(uuid()) @db.Uuid
-  businessId  String   @map("business_id") @db.Uuid
-  kitchenId   String?  @map("kitchen_id") @db.Uuid
-  categoryId  String?  @map("category_id") @db.Uuid
-  name        String
-  description String?
-  dietType        DietType @default(VEG) @map("diet_type")
-  basePrice       Decimal  @default(0) @map("base_price") @db.Decimal(12, 2)
-  discountPercent Decimal  @default(0) @map("discount_percent") @db.Decimal(5, 2)
-  calories        Decimal  @default(0) @db.Decimal(10, 2)
-  proteinG    Decimal  @default(0) @map("protein_g") @db.Decimal(10, 2)
-  carbsG      Decimal  @default(0) @map("carbs_g") @db.Decimal(10, 2)
-  fatG        Decimal  @default(0) @map("fat_g") @db.Decimal(10, 2)
-  stockQty    Int      @default(20) @map("stock_qty")
-  isSoldOut   Boolean  @default(false) @map("is_sold_out")
-  isActive    Boolean  @default(true) @map("is_active")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String      @id @default(uuid()) @db.Uuid
+  businessId      String      @map("business_id") @db.Uuid
+  kitchenId       String?     @map("kitchen_id") @db.Uuid
+  categoryId      String?     @map("category_id") @db.Uuid
+  name            String
+  description     String?
+  productType     ProductType @default(MEAL) @map("product_type")
+  dietType        DietType    @default(VEG) @map("diet_type")
+  basePrice       Decimal     @default(0) @map("base_price") @db.Decimal(12, 2)
+  b2bPrice        Decimal?    @map("b2b_price") @db.Decimal(12, 2)
+  b2bMinQty       Int         @default(10) @map("b2b_min_qty")
+  isB2BOnly       Boolean     @default(false) @map("is_b2b_only")
+  isCombo         Boolean     @default(false) @map("is_combo")
+  isTrending      Boolean     @default(false) @map("is_trending")
+  orderCount      Int         @default(0) @map("order_count")
+  images          Json        @default("[]")
+  attributes      Json        @default("{}")
+  discountPercent Decimal     @default(0) @map("discount_percent") @db.Decimal(5, 2)
+  calories        Decimal     @default(0) @db.Decimal(10, 2)
+  proteinG        Decimal     @default(0) @map("protein_g") @db.Decimal(10, 2)
+  carbsG          Decimal     @default(0) @map("carbs_g") @db.Decimal(10, 2)
+  fatG            Decimal     @default(0) @map("fat_g") @db.Decimal(10, 2)
+  stockQty        Int         @default(20) @map("stock_qty")
+  isSoldOut       Boolean     @default(false) @map("is_sold_out")
+  isActive        Boolean     @default(true) @map("is_active")
+  createdAt       DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   business            OwBusiness                  @relation(fields: [businessId], references: [id])
   kitchen             KcKitchen?                  @relation(fields: [kitchenId], references: [id], onDelete: SetNull)
@@ -352,12 +405,31 @@ model CoMeal {
   variants            CoMealVariant[]
   customizationGroups CoMealCustomizationGroup[]
   availability        KcMealAvailability[]
+  comboItems          ComboItem[]                 @relation("ComboParent")
+  includedInCombos    ComboItem[]                 @relation("ComboChild")
 
   @@unique([businessId, name])
   @@index([businessId, isActive])
+  @@index([businessId, isActive, isTrending])
   @@index([kitchenId])
   @@index([categoryId])
   @@map("co_meals")
+}
+
+model ComboItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  comboProductId String   @map("combo_product_id") @db.Uuid
+  childProductId String   @map("child_product_id") @db.Uuid
+  quantity       Int      @default(1)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  comboProduct CoMeal @relation("ComboParent", fields: [comboProductId], references: [id], onDelete: Cascade)
+  childProduct CoMeal @relation("ComboChild", fields: [childProductId], references: [id], onDelete: Cascade)
+
+  @@unique([comboProductId, childProductId])
+  @@index([childProductId])
+  @@map("co_combo_items")
 }
 
 model CoMealRecipe {
@@ -542,35 +614,173 @@ model CsUser {
 }
 
 model CoOrder {
-  id              String      @id @default(uuid()) @db.Uuid
-  businessId      String      @map("business_id") @db.Uuid
-  kitchenId       String      @map("kitchen_id") @db.Uuid
-  customerId      String      @map("customer_id") @db.Uuid
-  status              OrderStatus @default(PENDING)
-  subtotalAmount      Decimal     @default(0) @map("subtotal_amount") @db.Decimal(12, 2)
-  discountAmount      Decimal     @default(0) @map("discount_amount") @db.Decimal(12, 2)
-  gstAmount           Decimal     @default(0) @map("gst_amount") @db.Decimal(12, 2)
-  deliveryCharge      Decimal     @default(0) @map("delivery_charge") @db.Decimal(10, 2)
-  gstMode             String      @default("EXCLUDE") @map("gst_mode")
-  totalAmount         Decimal     @map("total_amount") @db.Decimal(12, 2)
-  deliveryAddress     String?     @map("delivery_address")
-  deliveryLocationUrl String?     @map("delivery_location_url")
-  deliverySlot        String?     @map("delivery_slot")
-  paymentMethod       String?     @map("payment_method")
-  itemsSummary        Json?       @map("items_summary")
-  placedAt            DateTime    @default(now()) @map("placed_at") @db.Timestamptz(6)
-  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                    String      @id @default(uuid()) @db.Uuid
+  businessId            String      @map("business_id") @db.Uuid
+  kitchenId             String      @map("kitchen_id") @db.Uuid
+  customerId            String      @map("customer_id") @db.Uuid
+  partnerId             String?     @map("partner_id") @db.Uuid
+  orderType             OrderType   @default(B2C) @map("order_type")
+  status                OrderStatus @default(PENDING)
+  subtotalAmount        Decimal     @default(0) @map("subtotal_amount") @db.Decimal(12, 2)
+  discountAmount        Decimal     @default(0) @map("discount_amount") @db.Decimal(12, 2)
+  gstAmount             Decimal     @default(0) @map("gst_amount") @db.Decimal(12, 2)
+  deliveryCharge        Decimal     @default(0) @map("delivery_charge") @db.Decimal(10, 2)
+  gstMode               String      @default("EXCLUDE") @map("gst_mode")
+  totalAmount           Decimal     @map("total_amount") @db.Decimal(12, 2)
+  ownerCommissionPct    Decimal     @default(0) @map("owner_commission_pct") @db.Decimal(5, 2)
+  ownerCommissionAmount Decimal     @default(0) @map("owner_commission_amount") @db.Decimal(12, 2)
+  branchNetAmount       Decimal     @default(0) @map("branch_net_amount") @db.Decimal(12, 2)
+  partnerPayoutAmount   Decimal     @default(0) @map("partner_payout_amount") @db.Decimal(12, 2)
+  deliveryOtp           String?     @map("delivery_otp") @db.VarChar(6)
+  deliveryAddress       String?     @map("delivery_address")
+  deliveryLocationUrl   String?     @map("delivery_location_url")
+  deliveryLat           Float?      @map("delivery_lat")
+  deliveryLng           Float?      @map("delivery_lng")
+  deliverySlot          String?     @map("delivery_slot")
+  paymentMethod         String?     @map("payment_method")
+  itemsSummary          Json?       @map("items_summary")
+  placedAt              DateTime    @default(now()) @map("placed_at") @db.Timestamptz(6)
+  acceptedAt            DateTime?   @map("accepted_at") @db.Timestamptz(6)
+  pickedUpAt            DateTime?   @map("picked_up_at") @db.Timestamptz(6)
+  outForDeliveryAt      DateTime?   @map("out_for_delivery_at") @db.Timestamptz(6)
+  deliveredAt           DateTime?   @map("delivered_at") @db.Timestamptz(6)
+  createdAt             DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  business OwBusiness @relation(fields: [businessId], references: [id])
-  kitchen  KcKitchen  @relation(fields: [kitchenId], references: [id])
-  customer CsUser     @relation(fields: [customerId], references: [id])
-  payment  CoPayment?
+  business      OwBusiness       @relation(fields: [businessId], references: [id])
+  kitchen       KcKitchen        @relation(fields: [kitchenId], references: [id])
+  customer      CsUser           @relation(fields: [customerId], references: [id])
+  partner       DeliveryPartner? @relation(fields: [partnerId], references: [id], onDelete: SetNull)
+  payment       CoPayment?
+  dispatches    OrderDispatch[]
+  branchLedger  BranchLedger?
+  partnerLedger PartnerLedger?
 
   @@index([businessId, status])
   @@index([kitchenId])
+  @@index([kitchenId, status, placedAt])
   @@index([customerId])
+  @@index([partnerId, status])
   @@map("co_orders")
+}
+
+// ---------- Delivery Partners & Dispatch ----------
+
+model DeliveryPartner {
+  id             String    @id @default(uuid()) @db.Uuid
+  businessId     String    @map("business_id") @db.Uuid
+  email          String    @unique
+  passwordHash   String    @map("password_hash")
+  fullName       String    @map("full_name")
+  phone          String?
+  isApproved     Boolean   @default(false) @map("is_approved")
+  isActive       Boolean   @default(true) @map("is_active")
+  isOnline       Boolean   @default(false) @map("is_online")
+  isBusy         Boolean   @default(false) @map("is_busy")
+  currentLat     Float?    @map("current_lat")
+  currentLng     Float?    @map("current_lng")
+  lastLocationAt DateTime? @map("last_location_at") @db.Timestamptz(6)
+  vehicleType    String?   @map("vehicle_type")
+  vehicleNumber  String?   @map("vehicle_number")
+  pushToken      String?   @map("push_token")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business   OwBusiness      @relation(fields: [businessId], references: [id])
+  orders     CoOrder[]
+  dispatches OrderDispatch[]
+  ledgers    PartnerLedger[]
+
+  @@index([businessId, isApproved, isActive])
+  @@index([isOnline, isBusy, currentLat, currentLng])
+  @@map("dp_partners")
+}
+
+model OrderDispatch {
+  id         String         @id @default(uuid()) @db.Uuid
+  orderId    String         @map("order_id") @db.Uuid
+  partnerId  String         @map("partner_id") @db.Uuid
+  status     DispatchStatus @default(PINGED)
+  distanceKm Float?         @map("distance_km")
+  expiresAt  DateTime       @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  order   CoOrder         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  partner DeliveryPartner @relation(fields: [partnerId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, partnerId])
+  @@index([partnerId, status, expiresAt])
+  @@index([orderId, status])
+  @@map("co_order_dispatches")
+}
+
+// ---------- Ledgers & Payout Settlements ----------
+
+model PayoutBatch {
+  id           String           @id @default(uuid()) @db.Uuid
+  businessId   String           @map("business_id") @db.Uuid
+  targetType   PayoutTargetType @map("target_type")
+  targetId     String           @map("target_id") @db.Uuid
+  totalAmount  Decimal          @map("total_amount") @db.Decimal(12, 2)
+  utrReference String?          @map("utr_reference")
+  notes        String?
+  paidAt       DateTime         @default(now()) @map("paid_at") @db.Timestamptz(6)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business       OwBusiness      @relation(fields: [businessId], references: [id])
+  branchLedgers  BranchLedger[]
+  partnerLedgers PartnerLedger[]
+
+  @@index([businessId, targetType, targetId])
+  @@map("ow_payout_batches")
+}
+
+model BranchLedger {
+  id               String       @id @default(uuid()) @db.Uuid
+  businessId       String       @map("business_id") @db.Uuid
+  kitchenId        String       @map("kitchen_id") @db.Uuid
+  orderId          String       @unique @map("order_id") @db.Uuid
+  grossAmount      Decimal      @map("gross_amount") @db.Decimal(12, 2)
+  commissionPct    Decimal      @map("commission_pct") @db.Decimal(5, 2)
+  commissionAmount Decimal      @map("commission_amount") @db.Decimal(12, 2)
+  netAmount        Decimal      @map("net_amount") @db.Decimal(12, 2)
+  status           LedgerStatus @default(PENDING)
+  payoutBatchId    String?      @map("payout_batch_id") @db.Uuid
+  settledAt        DateTime?    @map("settled_at") @db.Timestamptz(6)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business    OwBusiness   @relation(fields: [businessId], references: [id])
+  kitchen     KcKitchen    @relation(fields: [kitchenId], references: [id])
+  order       CoOrder      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payoutBatch PayoutBatch? @relation(fields: [payoutBatchId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, kitchenId, status])
+  @@map("kc_branch_ledger")
+}
+
+model PartnerLedger {
+  id            String       @id @default(uuid()) @db.Uuid
+  businessId    String       @map("business_id") @db.Uuid
+  partnerId     String       @map("partner_id") @db.Uuid
+  orderId       String       @unique @map("order_id") @db.Uuid
+  payoutAmount  Decimal      @map("payout_amount") @db.Decimal(12, 2)
+  distanceKm    Float?       @map("distance_km")
+  status        LedgerStatus @default(PENDING)
+  payoutBatchId String?      @map("payout_batch_id") @db.Uuid
+  settledAt     DateTime?    @map("settled_at") @db.Timestamptz(6)
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  business    OwBusiness      @relation(fields: [businessId], references: [id])
+  partner     DeliveryPartner @relation(fields: [partnerId], references: [id])
+  order       CoOrder         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payoutBatch PayoutBatch?    @relation(fields: [payoutBatchId], references: [id], onDelete: SetNull)
+
+  @@index([businessId, partnerId, status])
+  @@map("dp_partner_ledger")
 }
 
 enum PaymentMethod {

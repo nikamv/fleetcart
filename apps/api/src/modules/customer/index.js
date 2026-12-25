@@ -11,6 +11,8 @@ import { ApiError } from '../../utils/ApiError.js';
 import { wrap } from '../../utils/asyncHandler.js';
 import { writeMobileLog } from '../../utils/mobileLogger.js';
 import { calculateKitchenBill, formatEtaLabel, getDiscountedBasePrice, round2 } from '../../utils/billing.js';
+import { parsePagination } from '../../utils/pagination.js';
+import { deductStockAtomic } from '../../utils/atomic.js';
 import { toPublicCustomer } from './auth.service.js';
 
 const router = Router();
@@ -103,34 +105,80 @@ router.patch('/me', validate({ body: updateProfileSchema }), wrap(async (req, re
   res.json({ success: true, data: { user: toPublicCustomer(user) } });
 }));
 
-// All active products across all active kitchens (customers don't need to know about kitchens)
+// Paginated marketplace search across products & branches (supports B2C, B2B, COMBO, trending, offers)
 router.get('/products', wrap(async (req, res) => {
-  const products = await prisma.coMeal.findMany({
-    where: {
-      businessId: req.auth.businessId,
-      isActive: true,
-      OR: [{ kitchenId: null }, { kitchen: { isActive: true } }],
-    },
-    include: {
-      customizationGroups: { include: { options: true } },
-      kitchen: {
-        select: {
-          id: true,
-          name: true,
-          city: true,
-          prepTimeMins: true,
-          discountPercent: true,
-          gstEnabled: true,
-          gstPercent: true,
-          gstMode: true,
-          deliveryChargeEnabled: true,
-          deliveryChargeAmount: true,
-          freeDeliveryAbove: true,
+  const { skip, take, meta } = parsePagination(req.query, 30);
+  const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const type = typeof req.query.type === 'string' ? req.query.type.trim().toUpperCase() : '';
+  const branchId = typeof req.query.branchId === 'string' && req.query.branchId ? req.query.branchId : undefined;
+  const trending = req.query.trending === 'true';
+  const offersOnly = req.query.offers === 'true';
+
+  const andClauses = [
+    { businessId: req.auth.businessId },
+    { isActive: true },
+    { OR: [{ kitchenId: null }, { kitchen: { isActive: true } }] },
+  ];
+
+  if (branchId) andClauses.push({ kitchenId: branchId });
+  if (trending) andClauses.push({ isTrending: true });
+  if (offersOnly) andClauses.push({ discountPercent: { gt: 0 } });
+
+  if (q) {
+    andClauses.push({
+      OR: [
+        { name: { contains: q, mode: 'insensitive' } },
+        { kitchen: { name: { contains: q, mode: 'insensitive' } } },
+        { kitchen: { city: { contains: q, mode: 'insensitive' } } },
+      ],
+    });
+  }
+
+  if (type === 'B2B') {
+    andClauses.push({ OR: [{ b2bPrice: { not: null } }, { isB2BOnly: true }, { productType: 'B2B_BULK' }] });
+    andClauses.push({ OR: [{ kitchenId: null }, { kitchen: { supportsB2B: true } }] });
+  } else if (type === 'B2C') {
+    andClauses.push({ isB2BOnly: false });
+    andClauses.push({ OR: [{ kitchenId: null }, { kitchen: { supportsB2C: true } }] });
+  } else if (type === 'COMBO') {
+    andClauses.push({ OR: [{ isCombo: true }, { productType: 'COMBO' }] });
+  } else if (['MEAL', 'GROCERY', 'SUPPLEMENT', 'B2B_BULK'].includes(type)) {
+    andClauses.push({ productType: type });
+  }
+
+  const where = { AND: andClauses };
+  const [products, total] = await Promise.all([
+    prisma.coMeal.findMany({
+      where,
+      include: {
+        customizationGroups: { include: { options: true } },
+        comboItems: { include: { childProduct: { select: { id: true, name: true, basePrice: true, images: true } } } },
+        kitchen: {
+          select: {
+            id: true,
+            name: true,
+            city: true,
+            prepTimeMins: true,
+            discountPercent: true,
+            gstEnabled: true,
+            gstPercent: true,
+            gstMode: true,
+            deliveryChargeEnabled: true,
+            deliveryChargeAmount: true,
+            freeDeliveryAbove: true,
+            supportsB2B: true,
+            supportsB2C: true,
+            ratingAvg: true,
+          },
         },
       },
-    },
-    orderBy: { createdAt: 'desc' },
-  });
+      orderBy: [{ isTrending: 'desc' }, { orderCount: 'desc' }, { createdAt: 'desc' }],
+      skip,
+      take,
+    }),
+    prisma.coMeal.count({ where }),
+  ]);
+
   res.json({
     success: true,
     data: products.map((p) => {
@@ -142,21 +190,33 @@ router.get('/products', wrap(async (req, res) => {
         etaLabel: formatEtaLabel(p.kitchen?.prepTimeMins),
       };
     }),
+    pagination: meta(total),
   });
 }));
 
-// Customer orders with delivery ETA & billing breakdown
+// Customer orders with delivery ETA, billing breakdown, and live partner info
 router.get('/orders', wrap(async (req, res) => {
-  const rows = await prisma.coOrder.findMany({
-    where: { businessId: req.auth.businessId, customerId: req.auth.userId },
-    include: { payment: { select: { method: true, status: true, provider: true, transactionRef: true } } },
-    orderBy: { placedAt: 'desc' },
-    take: 100,
-  });
+  const { skip, take, meta } = parsePagination(req.query, 30);
+  const where = { businessId: req.auth.businessId, customerId: req.auth.userId };
+  const [rows, total] = await Promise.all([
+    prisma.coOrder.findMany({
+      where,
+      include: {
+        payment: { select: { method: true, status: true, provider: true, transactionRef: true } },
+        kitchen: { select: { id: true, name: true, city: true, prepTimeMins: true } },
+        partner: { select: { id: true, fullName: true, phone: true, vehicleType: true, vehicleNumber: true, currentLat: true, currentLng: true } },
+      },
+      orderBy: { placedAt: 'desc' },
+      skip,
+      take,
+    }),
+    prisma.coOrder.count({ where }),
+  ]);
   res.json({
     success: true,
     data: rows.map((o) => ({
       id: o.id,
+      orderType: o.orderType,
       status: o.status,
       subtotalAmount: o.subtotalAmount,
       discountAmount: o.discountAmount,
@@ -164,25 +224,30 @@ router.get('/orders', wrap(async (req, res) => {
       deliveryCharge: o.deliveryCharge,
       gstMode: o.gstMode,
       totalAmount: o.totalAmount,
+      deliveryOtp: o.deliveryOtp,
       deliveryAddress: o.deliveryAddress,
       deliveryLocationUrl: o.deliveryLocationUrl,
       deliverySlot: o.deliverySlot,
+      etaLabel: formatEtaLabel(o.kitchen?.prepTimeMins),
+      kitchen: o.kitchen ?? null,
+      partner: o.partner ?? null,
       paymentMethod: o.payment?.method ?? o.paymentMethod ?? 'COD',
       paymentStatus: o.payment?.status ?? 'PENDING',
       paymentProvider: o.payment?.provider ?? 'COD',
       itemsSummary: o.itemsSummary ?? [],
       placedAt: o.placedAt,
     })),
+    pagination: meta(total),
   });
 }));
 
 const cartItemSchema = z.object({
   productId: z.string().uuid(),
-  quantity: z.coerce.number().int().min(1).max(20).default(1),
+  quantity: z.coerce.number().int().min(1).max(500).default(1),
   optionIds: z.array(z.string().uuid()).default([]),
 });
 
-async function buildKitchenOrderBuckets(businessId, items) {
+async function buildKitchenOrderBuckets(businessId, items, orderType = 'B2C') {
   const productIds = [...new Set(items.map((i) => i.productId))];
   const products = await prisma.coMeal.findMany({
     where: { id: { in: productIds }, businessId, isActive: true },
@@ -208,11 +273,19 @@ async function buildKitchenOrderBuckets(businessId, items) {
   for (const item of items) {
     const product = byId.get(item.productId);
     if (!product) throw new ApiError(400, 'INVALID_PRODUCT', 'One or more products in your cart are unavailable');
+
+    if (orderType === 'B2B') {
+      const minQty = Number(product.b2bMinQty ?? 10);
+      if (item.quantity < minQty) {
+        throw new ApiError(400, 'B2B_MIN_QTY', `Minimum B2B quantity for "${product.name}" is ${minQty}`);
+      }
+    }
+
     const nextUsed = (stockDecrements.get(product.id) ?? 0) + item.quantity;
     if (product.isSoldOut || product.stockQty < nextUsed) {
       throw new ApiError(
-        400,
-        'SOLD_OUT',
+        409,
+        'INSUFFICIENT_STOCK',
         product.isSoldOut || product.stockQty <= 0
           ? `"${product.name}" is sold out`
           : `Only ${product.stockQty} left for "${product.name}"`,
@@ -233,7 +306,11 @@ async function buildKitchenOrderBuckets(businessId, items) {
       optionNames.push(opt.name);
     }
 
-    const pricing = getDiscountedBasePrice(product, kitchen);
+    const effectiveBase = orderType === 'B2B' && product.b2bPrice != null
+      ? Number(product.b2bPrice)
+      : Number(product.basePrice);
+    const effectiveProduct = { ...product, basePrice: effectiveBase };
+    const pricing = getDiscountedBasePrice(effectiveProduct, kitchen);
     const unitPrice = round2(pricing.discountedBasePrice + optionsPriceDelta);
 
     if (!byKitchen.has(kitchen.id)) {
@@ -241,8 +318,8 @@ async function buildKitchenOrderBuckets(businessId, items) {
     }
     const bucket = byKitchen.get(kitchen.id);
     bucket.lineItems.push({
-      basePrice: product.basePrice,
-      discountPercent: product.discountPercent,
+      basePrice: effectiveBase,
+      discountPercent: orderType === 'B2B' ? 0 : product.discountPercent,
       optionsPriceDelta,
       quantity: item.quantity,
     });
@@ -287,12 +364,13 @@ async function buildKitchenOrderBuckets(businessId, items) {
   };
 }
 
-router.post('/checkout-quote', validate({ body: z.object({ items: z.array(cartItemSchema).min(1) }) }), wrap(async (req, res) => {
-  const { quote } = await buildKitchenOrderBuckets(req.auth.businessId, req.body.items);
+router.post('/checkout-quote', validate({ body: z.object({ orderType: z.enum(['B2C', 'B2B']).default('B2C'), items: z.array(cartItemSchema).min(1) }) }), wrap(async (req, res) => {
+  const { quote } = await buildKitchenOrderBuckets(req.auth.businessId, req.body.items, req.body.orderType);
   res.json({ success: true, data: quote });
 }));
 
 const placeOrderSchema = z.object({
+  orderType: z.enum(['B2C', 'B2B']).default('B2C'),
   deliveryAddress: z.string().trim().min(5, 'Enter your delivery address').max(300),
   deliveryLocationUrl: z.string().trim().max(500).nullish(),
   deliverySlot: z.string().trim().min(2).max(80).default('25-35 mins'),
@@ -308,13 +386,14 @@ const placeOrderSchema = z.object({
 // Creates a Razorpay Order when keys are configured (computes exact bill from DB when items provided)
 router.post('/payments/create-intent', validate({
   body: z.object({
+    orderType: z.enum(['B2C', 'B2B']).default('B2C'),
     amount: z.coerce.number().positive().optional(),
     items: z.array(cartItemSchema).optional(),
   }).refine((v) => v.amount || (v.items && v.items.length > 0), { message: 'Amount or items required' }),
 }), wrap(async (req, res) => {
   let payableAmount = Number(req.body.amount ?? 0);
   if (req.body.items?.length) {
-    const { quote } = await buildKitchenOrderBuckets(req.auth.businessId, req.body.items);
+    const { quote } = await buildKitchenOrderBuckets(req.auth.businessId, req.body.items, req.body.orderType);
     payableAmount = quote.totalAmount;
   }
   if (razorpay) {
@@ -354,7 +433,7 @@ router.post('/payments/create-intent', validate({
 router.post('/orders', validate({ body: placeOrderSchema }), wrap(async (req, res) => {
   const { businessId, userId } = req.auth;
   const {
-    deliveryAddress, deliveryLocationUrl, deliverySlot, paymentMethod, paymentProvider,
+    orderType, deliveryAddress, deliveryLocationUrl, deliverySlot, paymentMethod, paymentProvider,
     transactionRef, razorpayOrderId, razorpayPaymentId, razorpaySignature, items,
   } = req.body;
   const isOnline = paymentMethod.toUpperCase().includes('ONLINE') || paymentMethod.toUpperCase().includes('UPI');
@@ -378,38 +457,41 @@ router.post('/orders', validate({ body: placeOrderSchema }), wrap(async (req, re
   const customer = await prisma.csUser.findUnique({ where: { id: userId }, select: { locationUrl: true } });
   const resolvedLocationUrl = deliveryLocationUrl || customer?.locationUrl || null;
 
-  const { byKitchen, stockDecrements } = await buildKitchenOrderBuckets(businessId, items);
+  const { byKitchen, stockDecrements, byId } = await buildKitchenOrderBuckets(businessId, items, orderType);
+  const atomicItems = [...stockDecrements.entries()].map(([productId, quantity]) => ({
+    productId,
+    quantity,
+    name: byId.get(productId)?.name,
+  }));
 
   const created = await prisma.$transaction(async (tx) => {
-    for (const [pid, qtyUsed] of stockDecrements.entries()) {
-      const prod = await tx.coMeal.findUniqueOrThrow({ where: { id: pid } });
-      if (prod.isSoldOut || prod.stockQty < qtyUsed) {
-        throw new ApiError(
-          400,
-          'SOLD_OUT',
-          prod.isSoldOut || prod.stockQty <= 0 ? `"${prod.name}" is sold out` : `Only ${prod.stockQty} left for "${prod.name}"`,
-        );
-      }
-      const remaining = Math.max(0, prod.stockQty - qtyUsed);
-      await tx.coMeal.update({
-        where: { id: pid },
-        data: { stockQty: remaining, isSoldOut: remaining <= 0 },
-      });
-    }
+    await deductStockAtomic(tx, atomicItems);
 
     const orders = [];
     for (const [kid, bucket] of byKitchen.entries()) {
+      const commPct = Number(bucket.kitchen?.commissionPct ?? 15);
+      const gross = Number(bucket.bill.totalAmount);
+      const ownerCommissionAmount = round2((gross * commPct) / 100);
+      const partnerPayoutAmount = Math.max(30, Number(bucket.bill.deliveryCharge || 0));
+      const branchNetAmount = round2(gross - ownerCommissionAmount);
+
       const ord = await tx.coOrder.create({
         data: {
           businessId,
           kitchenId: kid,
           customerId: userId,
+          orderType,
           subtotalAmount: bucket.bill.subtotalAmount,
           discountAmount: bucket.bill.discountAmount,
           gstAmount: bucket.bill.gstAmount,
           deliveryCharge: bucket.bill.deliveryCharge,
           gstMode: bucket.bill.gstMode,
           totalAmount: bucket.bill.totalAmount,
+          ownerCommissionPct: commPct,
+          ownerCommissionAmount,
+          branchNetAmount,
+          partnerPayoutAmount,
+          deliveryOtp: String(Math.floor(1000 + Math.random() * 9000)),
           deliveryAddress,
           deliveryLocationUrl: resolvedLocationUrl,
           deliverySlot: deliverySlot || bucket.bill.etaLabel,

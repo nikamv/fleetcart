@@ -9,16 +9,18 @@ const STEPS = [
   { key: 'PENDING', label: 'Placed', icon: 'receipt-outline' },
   { key: 'CONFIRMED', label: 'Confirmed', icon: 'checkmark-circle-outline' },
   { key: 'PREPARING', label: 'Preparing', icon: 'flame-outline' },
+  { key: 'PICKED_UP', label: 'Picked Up', icon: 'bag-check-outline' },
   { key: 'OUT_FOR_DELIVERY', label: 'On Way', icon: 'bicycle-outline' },
   { key: 'DELIVERED', label: 'Delivered', icon: 'home-outline' },
 ];
 
 const STATUS_HINT = {
-  PENDING: 'Waiting for kitchen confirmation',
-  CONFIRMED: 'Order confirmed by kitchen',
-  PREPARING: 'Chef is preparing your fresh meal',
+  PENDING: 'Waiting for branch confirmation',
+  CONFIRMED: 'Order confirmed by branch',
+  PREPARING: 'Preparing your order',
+  PICKED_UP: 'Picked up by delivery partner',
   OUT_FOR_DELIVERY: 'Delivery partner is on the way',
-  DELIVERED: 'Delivered — enjoy your meal!',
+  DELIVERED: 'Delivered — enjoy!',
   CANCELLED: 'Order was cancelled',
 };
 
@@ -92,11 +94,30 @@ export default function OrdersScreen() {
                 </View>
               )}
 
-              {/* Delivery Details */}
+              {/* Delivery Details & Live Partner Info */}
               <View style={styles.deliveryBox}>
-                {item.deliverySlot && (
+                {item.partner && (
+                  <View style={styles.partnerRow}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.partnerTitle}>Partner: {item.partner.fullName}</Text>
+                      <Text style={styles.address}>
+                        {item.partner.vehicleType || 'Bike'}{item.partner.vehicleNumber ? ` · ${item.partner.vehicleNumber}` : ''}
+                      </Text>
+                    </View>
+                    {!!item.partner.phone && (
+                      <Pressable style={styles.callBtn} onPress={() => Linking.openURL(`tel:${item.partner.phone}`).catch(() => {})}>
+                        <Ionicons name="call" size={14} color="#fff" />
+                        <Text style={styles.callBtnText}>Call</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                )}
+                {!!item.deliveryOtp && !cancelled && item.status !== 'DELIVERED' && (
+                  <Text style={styles.otpText}>Delivery OTP: <Text style={styles.otpVal}>{item.deliveryOtp}</Text></Text>
+                )}
+                {(item.deliverySlot || item.etaLabel) && (
                   <Text style={styles.deliveryLabel}>
-                    ⚡ {item.status === 'DELIVERED' ? 'Delivered in' : 'Estimated Delivery'}: <Text style={styles.deliveryVal}>{item.deliverySlot}</Text>
+                    ⚡ {item.status === 'DELIVERED' ? 'Delivered in' : 'Estimated Delivery'}: <Text style={styles.deliveryVal}>{item.deliverySlot || item.etaLabel}</Text>
                   </Text>
                 )}
                 {item.deliveryAddress && <Text style={styles.address}>Address: {item.deliveryAddress}</Text>}
@@ -153,7 +174,13 @@ const styles = StyleSheet.create({
   stepText: { color: COLORS.muted, fontSize: 10, textAlign: 'center' },
   stepTextOn: { color: COLORS.brand, fontWeight: '700' },
 
-  deliveryBox: { backgroundColor: COLORS.bg, borderRadius: 10, padding: 10, gap: 4 },
+  deliveryBox: { backgroundColor: COLORS.bg, borderRadius: 10, padding: 10, gap: 6 },
+  partnerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: COLORS.border },
+  partnerTitle: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  callBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: COLORS.brandDark, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  callBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  otpText: { color: COLORS.muted, fontSize: 12 },
+  otpVal: { color: '#f59e0b', fontWeight: '800', letterSpacing: 1.5 },
   deliveryLabel: { color: COLORS.muted, fontSize: 12 },
   deliveryVal: { color: COLORS.brand, fontWeight: '700' },
   address: { color: COLORS.text, fontSize: 12 },

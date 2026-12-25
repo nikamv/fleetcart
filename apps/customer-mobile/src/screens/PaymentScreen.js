@@ -10,7 +10,7 @@ import { COLORS } from '../lib/theme';
 export default function PaymentScreen({ route, navigation }) {
   const { deliveryAddress, deliverySlot, quote } = route.params ?? {};
   const { user } = useAuth();
-  const { items, clearCart, totalPrice, totalCalories, itemCount } = useCart();
+  const { items, orderType, clearCart, totalPrice, totalCalories, itemCount } = useCart();
   const payableAmount = quote ? Number(quote.totalAmount) : totalPrice;
 
   const [method, setMethod] = useState('ONLINE'); // 'ONLINE' | 'COD'
@@ -33,6 +33,7 @@ export default function PaymentScreen({ route, navigation }) {
     setError('');
     try {
       const res = await api.post('/customer/orders', {
+        orderType,
         deliveryAddress,
         deliveryLocationUrl: user?.locationUrl || null,
         deliverySlot,
@@ -65,6 +66,7 @@ export default function PaymentScreen({ route, navigation }) {
     setBusy(true);
     try {
       const res = await api.post('/customer/payments/create-intent', {
+        orderType,
         amount: payableAmount,
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, optionIds: i.optionIds })),
       });

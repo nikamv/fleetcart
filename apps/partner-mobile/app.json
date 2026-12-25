@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "FleetCart Partner",
+    "slug": "fleetcart-partner",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0a0a0a",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.fleetcart.partner",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#0a0a0a"
+      }
+    },
+    "web": {
+      "bundler": "metro"
+    }
+  }
+}

@@ -6,12 +6,26 @@ export const TABLE_PREFIXES = Object.freeze({
   COMMON: 'co_',
 });
 
-/** Authentication roles. Owner and kitchen staff are the only roles in Phase 1/2. */
+/** Authentication roles. */
 export const ROLES = Object.freeze({
   OWNER: 'OWNER',
   KITCHEN_MANAGER: 'KITCHEN_MANAGER',
   KITCHEN_STAFF: 'KITCHEN_STAFF',
   CUSTOMER: 'CUSTOMER',
+  DELIVERY_PARTNER: 'DELIVERY_PARTNER',
+});
+
+export const PRODUCT_TYPES = Object.freeze({
+  MEAL: 'MEAL',
+  GROCERY: 'GROCERY',
+  SUPPLEMENT: 'SUPPLEMENT',
+  B2B_BULK: 'B2B_BULK',
+  COMBO: 'COMBO',
+});
+
+export const ORDER_TYPES = Object.freeze({
+  B2C: 'B2C',
+  B2B: 'B2B',
 });
 
 export const API_VERSION = 'v1';

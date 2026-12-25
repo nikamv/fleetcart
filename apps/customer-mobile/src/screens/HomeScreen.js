@@ -31,7 +31,7 @@ function DietDot({ type }) {
 
 export default function HomeScreen({ navigation }) {
   const { user } = useAuth();
-  const { addItem, itemCount, totalPrice } = useCart();
+  const { addItem, orderType, setOrderType, itemCount, totalPrice } = useCart();
   const [products, setProducts] = useState([]);
   const [activity, setActivity] = useState({ steps: 8000, weightKg: 70 });
   const [loading, setLoading] = useState(true);
@@ -51,7 +51,7 @@ export default function HomeScreen({ navigation }) {
     setLoadError('');
     try {
       const [prodRes, prefs] = await Promise.all([
-        api.get('/customer/products'),
+        api.get('/customer/products', { params: { type: orderType, ...(search.trim() ? { q: search.trim() } : {}) } }),
         loadActivityPrefs(),
       ]);
       setProducts(prodRes.data.data ?? []);
@@ -62,7 +62,7 @@ export default function HomeScreen({ navigation }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [orderType, search]);
 
   useFocusEffect(useCallback(() => { loadProducts(); }, [loadProducts]));
 
@@ -104,7 +104,12 @@ export default function HomeScreen({ navigation }) {
   }, [products, activity.steps, stepPlan, navigation]);
 
   const trendingProducts = useMemo(() => {
-    return products.filter((p) => !p.isSoldOut && Number(p.stockQty ?? 0) > 0).slice(0, 6);
+    const t = products.filter((p) => p.isTrending && !p.isSoldOut && Number(p.stockQty ?? 0) > 0);
+    return (t.length ? t : products.filter((p) => !p.isSoldOut && Number(p.stockQty ?? 0) > 0)).slice(0, 6);
+  }, [products]);
+
+  const comboProducts = useMemo(() => {
+    return products.filter((p) => (p.isCombo || p.productType === 'COMBO') && !p.isSoldOut && Number(p.stockQty ?? 0) > 0).slice(0, 6);
   }, [products]);
 
   const filteredProducts = useMemo(() => {
@@ -124,6 +129,20 @@ export default function HomeScreen({ navigation }) {
         contentContainerStyle={{ paddingTop: 14, paddingBottom: itemCount ? 92 : 28 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadProducts(); }} tintColor={COLORS.brand} />}
       >
+        {/* B2C / B2B Switcher */}
+        <View style={styles.modeWrap}>
+          {['B2C', 'B2B'].map((m) => {
+            const active = orderType === m;
+            return (
+              <Pressable key={m} onPress={() => setOrderType(m)} style={[styles.modeBtn, active && styles.modeBtnActive]}>
+                <Text style={[styles.modeText, active && styles.modeTextActive]}>
+                  {m === 'B2C' ? 'Retail (B2C)' : 'Bulk / B2B'}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
         {/* Clean Search Bar */}
         <View style={styles.searchWrap}>
           <Ionicons name="search" size={17} color={COLORS.muted} />
@@ -131,7 +150,7 @@ export default function HomeScreen({ navigation }) {
             style={styles.searchInput}
             value={search}
             onChangeText={setSearch}
-            placeholder="Search meals, protein bowls, branches..."
+            placeholder="Search products or branch names..."
             placeholderTextColor={COLORS.muted}
           />
           {!!search && (
@@ -202,6 +221,44 @@ export default function HomeScreen({ navigation }) {
           </View>
         )}
 
+        {/* Combos Carousel */}
+        {comboProducts.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.secHead}>
+              <Text style={styles.secTitle}>Value Combos</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trendCarousel}>
+              {comboProducts.map((item) => {
+                const finalPrice = orderType === 'B2B' && item.b2bPrice != null
+                  ? Number(item.b2bPrice)
+                  : Number(item.discountedPrice ?? item.basePrice ?? 0);
+                return (
+                  <Pressable key={item.id} onPress={() => setSelectedProduct(item)} style={styles.trendCard}>
+                    <Text style={styles.trendName} numberOfLines={1}>{item.name}</Text>
+                    {!!item.kitchen?.name && <Text style={styles.trendBranch} numberOfLines={1}>{item.kitchen.name}</Text>}
+                    <View style={styles.trendFoot}>
+                      <Text style={styles.trendPrice}>₹{finalPrice.toFixed(0)}</Text>
+                      <Pressable style={styles.trendAdd} onPress={() => addItem({
+                        productId: item.id,
+                        name: item.name,
+                        quantity: orderType === 'B2B' ? Number(item.b2bMinQty ?? 10) : 1,
+                        optionIds: [],
+                        optionNames: [],
+                        unitPrice: Number(item.discountedPrice ?? item.basePrice ?? 0),
+                        b2bPrice: item.b2bPrice != null ? Number(item.b2bPrice) : null,
+                        b2bMinQty: Number(item.b2bMinQty ?? 10),
+                        unitCalories: Number(item.calories),
+                      })}>
+                        <Text style={styles.trendAddText}>ADD</Text>
+                      </Pressable>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
         {/* Filter Chips + Meal List */}
         <View style={styles.section}>
           <View style={styles.secHead}>
@@ -233,7 +290,7 @@ export default function HomeScreen({ navigation }) {
           ) : (
             <View style={{ gap: 10 }}>
               {filteredProducts.map((item) => (
-                <ProductCard key={item.id} item={item} onCustomize={setSelectedProduct} onQuickAdd={addItem} />
+                <ProductCard key={item.id} item={item} orderType={orderType} onCustomize={setSelectedProduct} onQuickAdd={addItem} />
               ))}
             </View>
           )}
@@ -278,6 +335,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginBottom: 14,
     backgroundColor: COLORS.surface, borderRadius: 12, paddingHorizontal: 12, height: 44,
   },
+  modeWrap: {
+    flexDirection: 'row', marginHorizontal: 16, marginBottom: 10, backgroundColor: COLORS.surface,
+    borderRadius: 12, padding: 4, gap: 4,
+  },
+  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 9, alignItems: 'center' },
+  modeBtnActive: { backgroundColor: COLORS.brandDark },
+  modeText: { color: COLORS.muted, fontSize: 13, fontWeight: '700' },
+  modeTextActive: { color: '#fff' },
   searchInput: { flex: 1, color: '#fff', fontSize: 14 },
 
   offerCarousel: { paddingHorizontal: 16, gap: 10, paddingBottom: 16 },

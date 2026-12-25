@@ -1,11 +1,12 @@
 import {
-  LayoutDashboard, Settings, Building2, Users, UserRound, ClipboardList, LogOut,
+  LayoutDashboard, Settings, Building2, Users, UserRound, ClipboardList, Landmark, LogOut,
 } from 'lucide-react';
 
 export const NAV_ITEMS = [
   { label: 'Dashboard', path: '/', icon: LayoutDashboard },
-  { label: 'Kitchens', path: '/kitchens', icon: Building2 },
-  { label: 'Kitchen Logins', path: '/kitchen-staff', icon: Users },
+  { label: 'Branches', path: '/kitchens', icon: Building2 },
+  { label: 'Branch Logins', path: '/kitchen-staff', icon: Users },
+  { label: 'Accounts & Payouts', path: '/accounts', icon: Landmark },
   { label: 'Customers', path: '/customers', icon: UserRound },
   { label: 'Orders', path: '/orders', icon: ClipboardList },
   { label: 'Business Settings', path: '/business-settings', icon: Settings },
