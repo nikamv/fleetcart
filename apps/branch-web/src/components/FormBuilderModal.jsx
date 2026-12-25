@@ -42,6 +42,7 @@ export default function FormBuilderModal({ formSchema, onClose }) {
   const qc = useQueryClient();
   const [businessCategory, setBusinessCategory] = useState(formSchema?.businessCategory ?? 'GENERAL');
   const [showNutritionFields, setShowNutritionFields] = useState(formSchema?.showNutritionFields ?? false);
+  const [showDietType, setShowDietType] = useState(formSchema?.showDietType ?? false);
   const [newField, setNewField] = useState({
     label: '',
     fieldType: 'TEXT',
@@ -133,9 +134,22 @@ export default function FormBuilderModal({ formSchema, onClose }) {
               />
               Show Nutrition (kcal / macros)
             </label>
+            <label className="flex items-center gap-2 pb-2 text-sm text-slate-700">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-brand-500"
+                checked={showDietType}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setShowDietType(next);
+                  saveSettings.mutate({ businessCategory, showNutritionFields, showDietType: next });
+                }}
+              />
+              Show Diet Type
+            </label>
             <Button
               variant="secondary"
-              onClick={() => saveSettings.mutate({ businessCategory, showNutritionFields })}
+              onClick={() => saveSettings.mutate({ businessCategory, showNutritionFields, showDietType })}
               disabled={saveSettings.isPending}
             >
               Save Settings

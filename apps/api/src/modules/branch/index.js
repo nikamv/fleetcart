@@ -234,7 +234,7 @@ router.get('/form-schema', wrap(async (req, res) => {
   const [kitchen, fields] = await Promise.all([
     prisma.kcKitchen.findFirst({
       where: { id: kitchenId, businessId },
-      select: { businessCategory: true, showNutritionFields: true, supportsB2C: true, supportsB2B: true },
+      select: { businessCategory: true, showNutritionFields: true, showDietType: true, supportsB2C: true, supportsB2B: true },
     }),
     prisma.branchProductField.findMany({
       where: { kitchenId, businessId, isActive: true },
@@ -246,6 +246,7 @@ router.get('/form-schema', wrap(async (req, res) => {
     data: {
       businessCategory: kitchen?.businessCategory ?? 'GENERAL',
       showNutritionFields: kitchen?.showNutritionFields ?? false,
+      showDietType: kitchen?.showDietType ?? false,
       supportsB2C: kitchen?.supportsB2C ?? true,
       supportsB2B: kitchen?.supportsB2B ?? true,
       fields,
@@ -257,6 +258,7 @@ router.patch('/form-schema', validate({
   body: z.object({
     businessCategory: z.string().trim().min(1).max(40).optional(),
     showNutritionFields: z.boolean().optional(),
+    showDietType: z.boolean().optional(),
   }),
 }), wrap(async (req, res) => {
   const kitchenId = resolveKitchenId(req);

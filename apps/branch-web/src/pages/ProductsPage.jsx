@@ -41,6 +41,7 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
   const customFields = formSchema?.fields ?? [];
   const customKeys = new Set(customFields.map((f) => f.key));
   const showNutrition = formSchema?.showNutritionFields ?? false;
+  const showDietType = formSchema?.showDietType ?? false;
 
   const [form, setForm] = useState(() => (initial?.id ? {
     ...initial,
@@ -228,16 +229,18 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
         </div>
 
         <div className="grid gap-4 sm:grid-cols-4">
-          <div className="sm:col-span-3">
+          <div className={showDietType ? 'sm:col-span-3' : 'sm:col-span-4'}>
             <FormField label="Description">
               <TextInput value={form.description ?? ''} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="Short description for customers..." />
             </FormField>
           </div>
-          <FormField label="Diet Type">
-            <Select value={form.dietType} onChange={(e) => setForm({ ...form, dietType: e.target.value })}>
-              {Object.entries(DIET_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </Select>
-          </FormField>
+          {showDietType && (
+            <FormField label="Diet Type">
+              <Select value={form.dietType} onChange={(e) => setForm({ ...form, dietType: e.target.value })}>
+                {Object.entries(DIET_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </Select>
+            </FormField>
+          )}
         </div>
 
         {/* Price, Discount & Stock */}
@@ -570,7 +573,9 @@ export default function ProductsPage() {
                     <h3 className="font-semibold">{p.name}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
                       {p.category?.name && <Badge tone="blue">{p.category.name}</Badge>}
-                      <Badge tone={p.dietType === 'NON_VEG' ? 'red' : p.dietType === 'EGG' ? 'amber' : 'green'}>{DIET_LABELS[p.dietType]}</Badge>
+                      {formSchema.data?.showDietType && (
+                        <Badge tone={p.dietType === 'NON_VEG' ? 'red' : p.dietType === 'EGG' ? 'amber' : 'green'}>{DIET_LABELS[p.dietType]}</Badge>
+                      )}
                       <ActiveBadge active={p.isActive} />
                       {p.isSoldOut || p.stockQty <= 0
                         ? <Badge tone="red">SOLD OUT (Qty: 0)</Badge>

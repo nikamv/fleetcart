@@ -203,6 +203,7 @@ model KcKitchen {
   supportsB2C           Boolean  @default(true) @map("supports_b2c")
   businessCategory      String   @default("GENERAL") @map("business_category")
   showNutritionFields   Boolean  @default(false) @map("show_nutrition_fields")
+  showDietType          Boolean  @default(false) @map("show_diet_type")
   imageUrl              String?  @map("image_url")
   ratingAvg             Decimal  @default(4.5) @map("rating_avg") @db.Decimal(3, 2)
   isActive              Boolean  @default(true) @map("is_active")
