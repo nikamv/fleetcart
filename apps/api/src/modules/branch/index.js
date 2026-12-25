@@ -182,6 +182,22 @@ router.post('/categories', validate({
   res.status(201).json({ success: true, data: row });
 }));
 
+router.patch('/categories/:id', validate({
+  params: idParams,
+  body: z.object({
+    name: z.string().trim().min(1, 'Category name is required').max(80).optional(),
+    sortOrder: z.coerce.number().int().optional(),
+    isActive: z.boolean().optional(),
+  }),
+}), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.coMealCategory.findFirst({ where: { id: req.params.id, businessId, kitchenId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Category not found');
+  const row = await prisma.coMealCategory.update({ where: { id: existing.id }, data: req.body });
+  res.json({ success: true, data: row });
+}));
+
 router.delete('/categories/:id', validate({ params: idParams }), wrap(async (req, res) => {
   const kitchenId = resolveKitchenId(req);
   const { businessId } = req.auth;
@@ -217,7 +233,7 @@ router.get('/form-schema', wrap(async (req, res) => {
   const [kitchen, fields] = await Promise.all([
     prisma.kcKitchen.findFirst({
       where: { id: kitchenId, businessId },
-      select: { businessCategory: true, showNutritionFields: true },
+      select: { businessCategory: true, showNutritionFields: true, supportsB2C: true, supportsB2B: true },
     }),
     prisma.branchProductField.findMany({
       where: { kitchenId, businessId, isActive: true },
@@ -228,7 +244,9 @@ router.get('/form-schema', wrap(async (req, res) => {
     success: true,
     data: {
       businessCategory: kitchen?.businessCategory ?? 'GENERAL',
-      showNutritionFields: kitchen?.showNutritionFields ?? true,
+      showNutritionFields: kitchen?.showNutritionFields ?? false,
+      supportsB2C: kitchen?.supportsB2C ?? true,
+      supportsB2B: kitchen?.supportsB2B ?? true,
       fields,
     },
   });

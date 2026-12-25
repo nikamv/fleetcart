@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Check, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Badge, Button, FormField, Modal, Select, TextInput } from './UI.jsx';
 
@@ -41,8 +41,10 @@ const PRESETS = {
 export default function FormBuilderModal({ formSchema, categories, onClose }) {
   const qc = useQueryClient();
   const [businessCategory, setBusinessCategory] = useState(formSchema?.businessCategory ?? 'GENERAL');
-  const [showNutritionFields, setShowNutritionFields] = useState(formSchema?.showNutritionFields ?? true);
+  const [showNutritionFields, setShowNutritionFields] = useState(formSchema?.showNutritionFields ?? false);
   const [newCategory, setNewCategory] = useState('');
+  const [editingCatId, setEditingCatId] = useState(null);
+  const [editingCatName, setEditingCatName] = useState('');
   const [newField, setNewField] = useState({
     label: '',
     fieldType: 'TEXT',
@@ -72,6 +74,12 @@ export default function FormBuilderModal({ formSchema, categories, onClose }) {
   const deleteCategory = useMutation({
     mutationFn: (id) => api.delete(`/branch/categories/${id}`),
     onSuccess: invalidate,
+  });
+
+  const updateCategory = useMutation({
+    mutationFn: ({ id, name }) => api.patch(`/branch/categories/${id}`, { name }),
+    onSuccess: () => { setEditingCatId(null); setEditingCatName(''); invalidate(); },
+    onError: (e) => setError(e.userMessage ?? 'Could not update category'),
   });
 
   const addField = useMutation({
@@ -188,15 +196,54 @@ export default function FormBuilderModal({ formSchema, categories, onClose }) {
             </Button>
           </div>
           <div className="flex flex-wrap gap-2">
+            {categories.length === 0 && <span className="text-xs text-slate-500">No categories yet. Add your first category above.</span>}
             {categories.map((c) => (
-              <span key={c.id} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700">
-                {c.name}
-                {c.kitchenId && (
-                  <button type="button" onClick={() => deleteCategory.mutate(c.id)} className="text-red-400 hover:text-red-300" aria-label={`Delete ${c.name}`}>
-                    ×
-                  </button>
+              <div key={c.id} className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700">
+                {editingCatId === c.id ? (
+                  <>
+                    <input
+                      value={editingCatName}
+                      onChange={(e) => setEditingCatName(e.target.value)}
+                      className="w-28 rounded border border-slate-300 bg-surface px-1.5 py-0.5 text-xs text-slate-900 outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => editingCatName.trim() && updateCategory.mutate({ id: c.id, name: editingCatName.trim() })}
+                      className="text-emerald-400 hover:text-emerald-300"
+                      aria-label="Save category"
+                    >
+                      <Check size={13} />
+                    </button>
+                    <button type="button" onClick={() => setEditingCatId(null)} className="text-slate-400 hover:text-slate-200" aria-label="Cancel edit">
+                      <X size={13} />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <span>{c.name}</span>
+                    {c.kitchenId && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => { setEditingCatId(c.id); setEditingCatName(c.name); }}
+                          className="text-slate-400 hover:text-brand-500"
+                          aria-label={`Edit ${c.name}`}
+                        >
+                          <Pencil size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteCategory.mutate(c.id)}
+                          className="text-red-400 hover:text-red-300"
+                          aria-label={`Delete ${c.name}`}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </>
+                    )}
+                  </>
                 )}
-              </span>
+              </div>
             ))}
           </div>
         </div>

@@ -16,20 +16,21 @@ const emptyProduct = () => ({
   categoryId: '',
   productType: 'MEAL',
   dietType: 'VEG',
-  basePrice: 199,
+  basePrice: 99,
   b2bPrice: '',
   b2bMinQty: 10,
   isB2BOnly: false,
   isCombo: false,
   isTrending: false,
   images: [],
+  customValues: {},
   attributesList: [],
   comboItems: [],
   discountPercent: 0,
-  calories: 400,
-  proteinG: 30,
-  carbsG: 40,
-  fatG: 12,
+  calories: 0,
+  proteinG: 0,
+  carbsG: 0,
+  fatG: 0,
   stockQty: 20,
   isSoldOut: false,
   isActive: true,
@@ -39,7 +40,9 @@ const emptyProduct = () => ({
 function ProductModal({ initial, allProducts = [], categories = [], formSchema = {}, onClose, onSaved }) {
   const customFields = formSchema?.fields ?? [];
   const customKeys = new Set(customFields.map((f) => f.key));
-  const showNutrition = formSchema?.showNutritionFields ?? true;
+  const showNutrition = formSchema?.showNutritionFields ?? false;
+  const supportsB2C = formSchema?.supportsB2C ?? true;
+  const supportsB2B = formSchema?.supportsB2B ?? true;
 
   const [form, setForm] = useState(() => (initial?.id ? {
     ...initial,
@@ -258,15 +261,21 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
 
         {/* B2C + B2B Pricing & Stock */}
         <div className="grid gap-4 sm:grid-cols-5">
-          <FormField label="B2C Price *">
-            <TextInput type="number" step="any" min="0" required value={form.basePrice} onChange={(e) => setForm({ ...form, basePrice: e.target.value })} />
-          </FormField>
-          <FormField label="B2B Bulk Price">
-            <TextInput type="number" step="any" min="0" placeholder="Optional" value={form.b2bPrice} onChange={(e) => setForm({ ...form, b2bPrice: e.target.value })} />
-          </FormField>
-          <FormField label="B2B Min Qty">
-            <TextInput type="number" step="1" min="1" value={form.b2bMinQty} onChange={(e) => setForm({ ...form, b2bMinQty: e.target.value })} />
-          </FormField>
+          {supportsB2C && (
+            <FormField label="B2C Price *">
+              <TextInput type="number" step="any" min="0" required value={form.basePrice} onChange={(e) => setForm({ ...form, basePrice: e.target.value })} />
+            </FormField>
+          )}
+          {supportsB2B && (
+            <>
+              <FormField label="B2B Bulk Price">
+                <TextInput type="number" step="any" min="0" placeholder="Optional" value={form.b2bPrice} onChange={(e) => setForm({ ...form, b2bPrice: e.target.value })} />
+              </FormField>
+              <FormField label="B2B Min Qty">
+                <TextInput type="number" step="1" min="1" value={form.b2bMinQty} onChange={(e) => setForm({ ...form, b2bMinQty: e.target.value })} />
+              </FormField>
+            </>
+          )}
           <FormField label="Discount (%)">
             <TextInput type="number" step="0.5" min="0" max="95" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} />
           </FormField>
@@ -471,16 +480,20 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
         </div>
 
         {/* Live Calculation Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-          <div className="flex items-center gap-2 text-sm font-medium text-emerald-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-500/30 bg-brand-500/10 p-4">
+          <div className="flex items-center gap-2 text-sm font-medium text-brand-500">
             <Calculator size={18} /> Live Customized Calculation
           </div>
           <div className="flex flex-wrap gap-4 text-sm">
             <span>Total: <strong className="text-white">{money(totals.price)}</strong></span>
-            <span>Calories: <strong className="text-white">{num(totals.calories)} kcal</strong></span>
-            <span>P: <strong>{num(totals.proteinG)}g</strong></span>
-            <span>C: <strong>{num(totals.carbsG)}g</strong></span>
-            <span>F: <strong>{num(totals.fatG)}g</strong></span>
+            {showNutrition && (
+              <>
+                <span>Calories: <strong className="text-white">{num(totals.calories)} kcal</strong></span>
+                <span>P: <strong>{num(totals.proteinG)}g</strong></span>
+                <span>C: <strong>{num(totals.carbsG)}g</strong></span>
+                <span>F: <strong>{num(totals.fatG)}g</strong></span>
+              </>
+            )}
           </div>
         </div>
 
@@ -601,12 +614,24 @@ export default function ProductsPage() {
                   <div className="text-lg font-semibold text-brand-500">{money(p.basePrice)}</div>
                 </div>
 
-                <div className="mt-3 grid grid-cols-4 gap-2 rounded-lg bg-slate-50 p-2.5 text-center text-xs">
-                  <div><div className="text-slate-500">kcal</div><div className="font-semibold">{num(p.calories)}</div></div>
-                  <div><div className="text-slate-500">Protein</div><div className="font-semibold">{num(p.proteinG)}g</div></div>
-                  <div><div className="text-slate-500">Carbs</div><div className="font-semibold">{num(p.carbsG)}g</div></div>
-                  <div><div className="text-slate-500">Fat</div><div className="font-semibold">{num(p.fatG)}g</div></div>
-                </div>
+                {(formSchema.data?.showNutritionFields || Number(p.calories) > 0) && (
+                  <div className="mt-3 grid grid-cols-4 gap-2 rounded-lg bg-slate-50 p-2.5 text-center text-xs">
+                    <div><div className="text-slate-500">kcal</div><div className="font-semibold">{num(p.calories)}</div></div>
+                    <div><div className="text-slate-500">Protein</div><div className="font-semibold">{num(p.proteinG)}g</div></div>
+                    <div><div className="text-slate-500">Carbs</div><div className="font-semibold">{num(p.carbsG)}g</div></div>
+                    <div><div className="text-slate-500">Fat</div><div className="font-semibold">{num(p.fatG)}g</div></div>
+                  </div>
+                )}
+
+                {p.attributes && typeof p.attributes === 'object' && Object.keys(p.attributes).length > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {Object.entries(p.attributes).map(([k, v]) => (
+                      <span key={k} className="rounded bg-slate-50 px-2 py-0.5 text-[11px] text-slate-600">
+                        {k}: <strong className="text-slate-800">{String(v)}</strong>
+                      </span>
+                    ))}
+                  </div>
+                )}
 
                 {p.customizationGroups?.length > 0 && (
                   <div className="mt-3 text-xs text-slate-500">
