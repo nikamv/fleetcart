@@ -151,6 +151,7 @@ router.get('/products', wrap(async (req, res) => {
     prisma.coMeal.findMany({
       where,
       include: {
+        category: { select: { id: true, name: true } },
         customizationGroups: { include: { options: true } },
         comboItems: { include: { childProduct: { select: { id: true, name: true, basePrice: true, images: true } } } },
         kitchen: {

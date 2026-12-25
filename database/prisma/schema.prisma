@@ -66,6 +66,14 @@ enum PayoutTargetType {
   PARTNER
 }
 
+enum FieldType {
+  TEXT
+  NUMBER
+  SELECT
+  BOOLEAN
+  TEXTAREA
+}
+
 enum BillingCycle {
   DAILY
   WEEKLY
@@ -193,6 +201,8 @@ model KcKitchen {
   deliveryRadiusKm      Float    @default(10) @map("delivery_radius_km")
   supportsB2B           Boolean  @default(true) @map("supports_b2b")
   supportsB2C           Boolean  @default(true) @map("supports_b2c")
+  businessCategory      String   @default("GENERAL") @map("business_category")
+  showNutritionFields   Boolean  @default(true) @map("show_nutrition_fields")
   imageUrl              String?  @map("image_url")
   ratingAvg             Decimal  @default(4.5) @map("rating_avg") @db.Decimal(3, 2)
   isActive              Boolean  @default(true) @map("is_active")
@@ -203,6 +213,8 @@ model KcKitchen {
   staffAccess      KcStaffKitchen[]
   mealAvailability KcMealAvailability[]
   meals            CoMeal[]
+  categories       CoMealCategory[]
+  productFields    BranchProductField[]
   customers        CsUser[]
   orders           CoOrder[]
   ledgers          BranchLedger[]
@@ -356,6 +368,7 @@ model CoRecipeIngredient {
 model CoMealCategory {
   id         String   @id @default(uuid()) @db.Uuid
   businessId String   @map("business_id") @db.Uuid
+  kitchenId  String?  @map("kitchen_id") @db.Uuid
   name       String
   sortOrder  Int      @default(0) @map("sort_order")
   isActive   Boolean  @default(true) @map("is_active")
@@ -363,10 +376,34 @@ model CoMealCategory {
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   business OwBusiness @relation(fields: [businessId], references: [id])
+  kitchen  KcKitchen? @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
   meals    CoMeal[]
 
-  @@unique([businessId, name])
+  @@unique([businessId, kitchenId, name])
+  @@index([kitchenId])
   @@map("co_meal_categories")
+}
+
+model BranchProductField {
+  id          String    @id @default(uuid()) @db.Uuid
+  businessId  String    @map("business_id") @db.Uuid
+  kitchenId   String    @map("kitchen_id") @db.Uuid
+  key         String
+  label       String
+  fieldType   FieldType @default(TEXT) @map("field_type")
+  options     Json      @default("[]")
+  placeholder String?
+  isRequired  Boolean   @default(false) @map("is_required")
+  sortOrder   Int       @default(0) @map("sort_order")
+  isActive    Boolean   @default(true) @map("is_active")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  kitchen KcKitchen @relation(fields: [kitchenId], references: [id], onDelete: Cascade)
+
+  @@unique([kitchenId, key])
+  @@index([kitchenId, isActive, sortOrder])
+  @@map("kc_product_fields")
 }
 
 model CoMeal {

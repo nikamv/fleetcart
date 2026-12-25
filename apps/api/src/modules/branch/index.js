@@ -33,6 +33,7 @@ const num0 = z.coerce.number().min(0, 'Must be 0 or more').default(0);
 const productSchema = z.object({
   name: z.string().trim().min(2, 'Product name must be at least 2 characters').max(120),
   description: z.string().trim().max(500).nullish(),
+  categoryId: z.string().uuid().nullish(),
   productType: z.enum(['MEAL', 'GROCERY', 'SUPPLEMENT', 'B2B_BULK', 'COMBO']).default('MEAL'),
   dietType: z.enum(['VEG', 'NON_VEG', 'EGG', 'VEGAN']).default('VEG'),
   basePrice: z.coerce.number().min(0, 'Price must be 0 or more').default(0),
@@ -151,9 +152,148 @@ router.get('/dashboard', wrap(async (req, res) => {
 
 // Products (customizable + nutrition calculation + dynamic fields + combos)
 const productInclude = {
+  category: { select: { id: true, name: true } },
   customizationGroups: { include: { options: true } },
   comboItems: { include: { childProduct: { select: { id: true, name: true, basePrice: true, images: true } } } },
 };
+
+// Dynamic Categories for this branch
+router.get('/categories', wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const rows = await prisma.coMealCategory.findMany({
+    where: { businessId, isActive: true, OR: [{ kitchenId }, { kitchenId: null }] },
+    orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+  });
+  res.json({ success: true, data: rows });
+}));
+
+router.post('/categories', validate({
+  body: z.object({
+    name: z.string().trim().min(1, 'Category name is required').max(80),
+    sortOrder: z.coerce.number().int().default(0),
+  }),
+}), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const row = await prisma.coMealCategory.create({
+    data: { businessId, kitchenId, name: req.body.name, sortOrder: req.body.sortOrder },
+  });
+  res.status(201).json({ success: true, data: row });
+}));
+
+router.delete('/categories/:id', validate({ params: idParams }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.coMealCategory.findFirst({ where: { id: req.params.id, businessId, kitchenId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Category not found');
+  await prisma.coMealCategory.delete({ where: { id: existing.id } });
+  res.json({ success: true, data: { id: existing.id } });
+}));
+
+// Dynamic Product Form Schema & Custom Fields for this branch
+const formFieldSchema = z.object({
+  label: z.string().trim().min(1, 'Label is required').max(60),
+  key: z.string().trim().min(1).max(60).optional(),
+  fieldType: z.enum(['TEXT', 'NUMBER', 'SELECT', 'BOOLEAN', 'TEXTAREA']).default('TEXT'),
+  options: z.array(z.string().trim().min(1)).default([]),
+  placeholder: z.string().trim().max(120).nullish(),
+  isRequired: z.boolean().default(false),
+  sortOrder: z.coerce.number().int().default(0),
+});
+
+function toFieldKey(label, rawKey) {
+  const base = (rawKey || label || 'field')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return base || `field_${Date.now().toString(36)}`;
+}
+
+router.get('/form-schema', wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const [kitchen, fields] = await Promise.all([
+    prisma.kcKitchen.findFirst({
+      where: { id: kitchenId, businessId },
+      select: { businessCategory: true, showNutritionFields: true },
+    }),
+    prisma.branchProductField.findMany({
+      where: { kitchenId, businessId, isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+    }),
+  ]);
+  res.json({
+    success: true,
+    data: {
+      businessCategory: kitchen?.businessCategory ?? 'GENERAL',
+      showNutritionFields: kitchen?.showNutritionFields ?? true,
+      fields,
+    },
+  });
+}));
+
+router.patch('/form-schema', validate({
+  body: z.object({
+    businessCategory: z.string().trim().min(1).max(40).optional(),
+    showNutritionFields: z.boolean().optional(),
+  }),
+}), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const updated = await prisma.kcKitchen.updateMany({
+    where: { id: kitchenId, businessId },
+    data: req.body,
+  });
+  if (updated.count === 0) throw new ApiError(404, 'NOT_FOUND', 'Branch not found');
+  res.json({ success: true, data: req.body });
+}));
+
+router.post('/form-fields', validate({ body: formFieldSchema }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const key = toFieldKey(req.body.label, req.body.key);
+  const row = await prisma.branchProductField.create({
+    data: {
+      businessId,
+      kitchenId,
+      key,
+      label: req.body.label,
+      fieldType: req.body.fieldType,
+      options: req.body.options,
+      placeholder: req.body.placeholder ?? null,
+      isRequired: req.body.isRequired,
+      sortOrder: req.body.sortOrder,
+    },
+  });
+  res.status(201).json({ success: true, data: row });
+}));
+
+router.patch('/form-fields/:id', validate({ params: idParams }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.branchProductField.findFirst({ where: { id: req.params.id, kitchenId, businessId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Field not found');
+  const body = formFieldSchema.partial().parse(req.body);
+  const row = await prisma.branchProductField.update({
+    where: { id: existing.id },
+    data: {
+      ...body,
+      ...(body.key ? { key: toFieldKey(body.label ?? existing.label, body.key) } : {}),
+    },
+  });
+  res.json({ success: true, data: row });
+}));
+
+router.delete('/form-fields/:id', validate({ params: idParams }), wrap(async (req, res) => {
+  const kitchenId = resolveKitchenId(req);
+  const { businessId } = req.auth;
+  const existing = await prisma.branchProductField.findFirst({ where: { id: req.params.id, kitchenId, businessId } });
+  if (!existing) throw new ApiError(404, 'NOT_FOUND', 'Field not found');
+  await prisma.branchProductField.delete({ where: { id: existing.id } });
+  res.json({ success: true, data: { id: existing.id } });
+}));
 
 router.get('/products', wrap(async (req, res) => {
   const kitchenId = resolveKitchenId(req);

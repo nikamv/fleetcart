@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calculator, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Calculator, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { DIET_LABELS, money, num } from '../lib/format.js';
 import { ActiveBadge, Badge, Button, EmptyState, ErrorState, FormField, LoadingState, Modal, PageHeader, Select, TextInput } from '../components/UI.jsx';
+import FormBuilderModal from '../components/FormBuilderModal.jsx';
 
 const PRODUCT_TYPES = ['MEAL', 'GROCERY', 'SUPPLEMENT', 'B2B_BULK', 'COMBO'];
 
 const emptyProduct = () => ({
   name: '',
   description: '',
+  categoryId: '',
   productType: 'MEAL',
   dietType: 'VEG',
   basePrice: 199,
@@ -34,9 +36,14 @@ const emptyProduct = () => ({
   customizationGroups: [],
 });
 
-function ProductModal({ initial, allProducts = [], onClose, onSaved }) {
+function ProductModal({ initial, allProducts = [], categories = [], formSchema = {}, onClose, onSaved }) {
+  const customFields = formSchema?.fields ?? [];
+  const customKeys = new Set(customFields.map((f) => f.key));
+  const showNutrition = formSchema?.showNutritionFields ?? true;
+
   const [form, setForm] = useState(() => (initial?.id ? {
     ...initial,
+    categoryId: initial.categoryId ?? initial.category?.id ?? '',
     productType: initial.productType ?? 'MEAL',
     basePrice: Number(initial.basePrice),
     b2bPrice: initial.b2bPrice != null ? Number(initial.b2bPrice) : '',
@@ -45,8 +52,11 @@ function ProductModal({ initial, allProducts = [], onClose, onSaved }) {
     isCombo: !!initial.isCombo,
     isTrending: !!initial.isTrending,
     images: Array.isArray(initial.images) ? initial.images : [],
+    customValues: initial.attributes && typeof initial.attributes === 'object'
+      ? Object.fromEntries(Object.entries(initial.attributes).filter(([k]) => customKeys.has(k)))
+      : {},
     attributesList: initial.attributes && typeof initial.attributes === 'object'
-      ? Object.entries(initial.attributes).map(([key, value]) => ({ key, value: String(value ?? '') }))
+      ? Object.entries(initial.attributes).filter(([k]) => !customKeys.has(k)).map(([key, value]) => ({ key, value: String(value ?? '') }))
       : [],
     comboItems: (initial.comboItems ?? []).map((c) => ({ childProductId: c.childProductId, quantity: Number(c.quantity || 1) })),
     discountPercent: Number(initial.discountPercent ?? 0),
@@ -74,6 +84,17 @@ function ProductModal({ initial, allProducts = [], onClose, onSaved }) {
   const [newImageUrl, setNewImageUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
+  const [quickCat, setQuickCat] = useState('');
+  const qc = useQueryClient();
+
+  const createCat = useMutation({
+    mutationFn: (name) => api.post('/branch/categories', { name }),
+    onSuccess: (res) => {
+      setQuickCat('');
+      setForm((f) => ({ ...f, categoryId: res.data.data.id }));
+      qc.invalidateQueries({ queryKey: ['branch-categories'] });
+    },
+  });
 
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -157,6 +178,12 @@ function ProductModal({ initial, allProducts = [], onClose, onSaved }) {
     e.preventDefault();
     setError('');
     const attributes = {};
+    for (const f of customFields) {
+      const val = form.customValues?.[f.key];
+      if (val !== undefined && val !== '' && val !== null) {
+        attributes[f.key] = f.fieldType === 'NUMBER' ? Number(val) : val;
+      }
+    }
     for (const row of form.attributesList) {
       if (row.key?.trim()) attributes[row.key.trim()] = row.value;
     }
@@ -164,6 +191,7 @@ function ProductModal({ initial, allProducts = [], onClose, onSaved }) {
     save.mutate({
       name: form.name,
       description: form.description || null,
+      categoryId: form.categoryId || null,
       productType: form.productType,
       dietType: form.dietType,
       basePrice: Number(form.basePrice || 0),
@@ -193,14 +221,34 @@ function ProductModal({ initial, allProducts = [], onClose, onSaved }) {
         <div className="grid gap-4 sm:grid-cols-4">
           <div className="sm:col-span-2">
             <FormField label="Product Name *">
-              <TextInput required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Grilled Chicken Power Bowl" />
+              <TextInput required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Cold Brew, Margherita Pizza, Classic Chips..." />
             </FormField>
           </div>
+          <FormField label="Category">
+            <Select value={form.categoryId ?? ''} onChange={(e) => setForm({ ...form, categoryId: e.target.value })}>
+              <option value="">Uncategorized</option>
+              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          </FormField>
           <FormField label="Product Type">
             <Select value={form.productType} onChange={(e) => setForm({ ...form, productType: e.target.value, isCombo: e.target.value === 'COMBO' ? true : form.isCombo })}>
               {PRODUCT_TYPES.map((t) => <option key={t} value={t}>{t.replaceAll('_', ' ')}</option>)}
             </Select>
           </FormField>
+        </div>
+
+        {/* Quick inline category creator + Diet Type */}
+        <div className="grid gap-4 sm:grid-cols-4">
+          <div className="sm:col-span-3 flex items-end gap-2">
+            <div className="flex-1">
+              <FormField label="Quick Add Category">
+                <TextInput value={quickCat} onChange={(e) => setQuickCat(e.target.value)} placeholder="Type new category name & click Add..." />
+              </FormField>
+            </div>
+            <Button variant="secondary" disabled={!quickCat.trim() || createCat.isPending} onClick={() => createCat.mutate(quickCat.trim())}>
+              + Category
+            </Button>
+          </div>
           <FormField label="Diet Type">
             <Select value={form.dietType} onChange={(e) => setForm({ ...form, dietType: e.target.value })}>
               {Object.entries(DIET_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -227,20 +275,74 @@ function ProductModal({ initial, allProducts = [], onClose, onSaved }) {
           </FormField>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-4">
-          <FormField label="Calories (kcal)">
-            <TextInput type="number" step="any" min="0" value={form.calories} onChange={(e) => setForm({ ...form, calories: e.target.value })} />
-          </FormField>
-          <FormField label="Protein (g)">
-            <TextInput type="number" step="any" min="0" value={form.proteinG} onChange={(e) => setForm({ ...form, proteinG: e.target.value })} />
-          </FormField>
-          <FormField label="Carbs (g)">
-            <TextInput type="number" step="any" min="0" value={form.carbsG} onChange={(e) => setForm({ ...form, carbsG: e.target.value })} />
-          </FormField>
-          <FormField label="Fat (g)">
-            <TextInput type="number" step="any" min="0" value={form.fatG} onChange={(e) => setForm({ ...form, fatG: e.target.value })} />
-          </FormField>
-        </div>
+        {showNutrition && (
+          <div className="grid gap-4 sm:grid-cols-4">
+            <FormField label="Calories (kcal)">
+              <TextInput type="number" step="any" min="0" value={form.calories} onChange={(e) => setForm({ ...form, calories: e.target.value })} />
+            </FormField>
+            <FormField label="Protein (g)">
+              <TextInput type="number" step="any" min="0" value={form.proteinG} onChange={(e) => setForm({ ...form, proteinG: e.target.value })} />
+            </FormField>
+            <FormField label="Carbs (g)">
+              <TextInput type="number" step="any" min="0" value={form.carbsG} onChange={(e) => setForm({ ...form, carbsG: e.target.value })} />
+            </FormField>
+            <FormField label="Fat (g)">
+              <TextInput type="number" step="any" min="0" value={form.fatG} onChange={(e) => setForm({ ...form, fatG: e.target.value })} />
+            </FormField>
+          </div>
+        )}
+
+        {/* Branch-Specific Custom Form Fields */}
+        {customFields.length > 0 && (
+          <div className="space-y-3 border-t border-slate-200 pt-4">
+            <h4 className="font-medium text-brand-500">
+              {formSchema?.businessCategory && formSchema.businessCategory !== 'GENERAL'
+                ? `${formSchema.businessCategory} Custom Fields`
+                : 'Branch Custom Fields'}
+            </h4>
+            <div className="grid gap-4 sm:grid-cols-3">
+              {customFields.map((f) => {
+                const val = form.customValues?.[f.key] ?? (f.fieldType === 'BOOLEAN' ? false : '');
+                const setVal = (next) => setForm((prev) => ({
+                  ...prev,
+                  customValues: { ...(prev.customValues ?? {}), [f.key]: next },
+                }));
+                if (f.fieldType === 'BOOLEAN') {
+                  return (
+                    <label key={f.id} className="flex items-center gap-2 self-end pb-2 text-sm">
+                      <input type="checkbox" className="h-4 w-4 accent-brand-500" checked={!!val} onChange={(e) => setVal(e.target.checked)} />
+                      {f.label}{f.isRequired ? ' *' : ''}
+                    </label>
+                  );
+                }
+                if (f.fieldType === 'SELECT') {
+                  return (
+                    <FormField key={f.id} label={`${f.label}${f.isRequired ? ' *' : ''}`}>
+                      <Select required={f.isRequired} value={String(val)} onChange={(e) => setVal(e.target.value)}>
+                        <option value="">Select {f.label}...</option>
+                        {(Array.isArray(f.options) ? f.options : []).map((opt) => (
+                          <option key={opt} value={opt}>{opt}</option>
+                        ))}
+                      </Select>
+                    </FormField>
+                  );
+                }
+                return (
+                  <FormField key={f.id} label={`${f.label}${f.isRequired ? ' *' : ''}`}>
+                    <TextInput
+                      type={f.fieldType === 'NUMBER' ? 'number' : 'text'}
+                      step="any"
+                      required={f.isRequired}
+                      value={String(val)}
+                      placeholder={f.placeholder || ''}
+                      onChange={(e) => setVal(e.target.value)}
+                    />
+                  </FormField>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Images Upload & URLs */}
         <div className="space-y-2 border-t border-slate-200 pt-4">
@@ -416,6 +518,7 @@ export default function ProductsPage() {
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(null);
+  const [builderOpen, setBuilderOpen] = useState(false);
 
   useEffect(() => {
     if (params.get('new')) { setEditing({}); setParams({}, { replace: true }); }
@@ -425,6 +528,16 @@ export default function ProductsPage() {
     queryKey: ['kitchen-products', activeKitchen?.id, q],
     queryFn: () => api.get('/branch/products', { params: q ? { q } : {} }).then((r) => r.data.data),
     refetchInterval: 5000,
+  });
+
+  const categories = useQuery({
+    queryKey: ['branch-categories', activeKitchen?.id],
+    queryFn: () => api.get('/branch/categories').then((r) => r.data.data),
+  });
+
+  const formSchema = useQuery({
+    queryKey: ['branch-form-schema', activeKitchen?.id],
+    queryFn: () => api.get('/branch/form-schema').then((r) => r.data.data),
   });
 
   const remove = useMutation({
@@ -447,8 +560,15 @@ export default function ProductsPage() {
     <>
       <PageHeader
         title="Products"
-        description="Create customizable meals with live calorie, macro, and price calculations."
-        actions={<Button onClick={() => setEditing({})}><span className="flex items-center gap-1"><Plus size={16} /> Add Product</span></Button>}
+        description="Customize your branch form fields, dynamic categories, and products."
+        actions={(
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setBuilderOpen(true)}>
+              <span className="flex items-center gap-1"><SlidersHorizontal size={15} /> Customize Form &amp; Categories</span>
+            </Button>
+            <Button onClick={() => setEditing({})}><span className="flex items-center gap-1"><Plus size={16} /> Add Product</span></Button>
+          </div>
+        )}
       />
       <div className="relative mb-4 max-w-sm">
         <Search size={16} className="absolute left-3 top-2.5 text-slate-400" />
@@ -467,6 +587,7 @@ export default function ProductsPage() {
                   <div>
                     <h3 className="font-semibold">{p.name}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-2">
+                      {p.category?.name && <Badge tone="blue">{p.category.name}</Badge>}
                       <Badge tone={p.dietType === 'NON_VEG' ? 'red' : p.dietType === 'EGG' ? 'amber' : 'green'}>{DIET_LABELS[p.dietType]}</Badge>
                       <ActiveBadge active={p.isActive} />
                       {p.isSoldOut || p.stockQty <= 0
@@ -521,7 +642,23 @@ export default function ProductsPage() {
         </div>
       )}
 
-      {editing && <ProductModal initial={editing} allProducts={list.data ?? []} onClose={() => setEditing(null)} onSaved={refresh} />}
+      {editing && (
+        <ProductModal
+          initial={editing}
+          allProducts={list.data ?? []}
+          categories={categories.data ?? []}
+          formSchema={formSchema.data ?? {}}
+          onClose={() => setEditing(null)}
+          onSaved={refresh}
+        />
+      )}
+      {builderOpen && (
+        <FormBuilderModal
+          formSchema={formSchema.data ?? {}}
+          categories={categories.data ?? []}
+          onClose={() => setBuilderOpen(false)}
+        />
+      )}
     </>
   );
 }
