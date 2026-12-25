@@ -41,8 +41,6 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
   const customFields = formSchema?.fields ?? [];
   const customKeys = new Set(customFields.map((f) => f.key));
   const showNutrition = formSchema?.showNutritionFields ?? false;
-  const supportsB2C = formSchema?.supportsB2C ?? true;
-  const supportsB2B = formSchema?.supportsB2B ?? true;
 
   const [form, setForm] = useState(() => (initial?.id ? {
     ...initial,
@@ -242,23 +240,11 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
           </FormField>
         </div>
 
-        {/* B2C + B2B Pricing & Stock */}
-        <div className="grid gap-4 sm:grid-cols-5">
-          {supportsB2C && (
-            <FormField label="B2C Price *">
-              <TextInput type="number" step="any" min="0" required value={form.basePrice} onChange={(e) => setForm({ ...form, basePrice: e.target.value })} />
-            </FormField>
-          )}
-          {supportsB2B && (
-            <>
-              <FormField label="B2B Bulk Price">
-                <TextInput type="number" step="any" min="0" placeholder="Optional" value={form.b2bPrice} onChange={(e) => setForm({ ...form, b2bPrice: e.target.value })} />
-              </FormField>
-              <FormField label="B2B Min Qty">
-                <TextInput type="number" step="1" min="1" value={form.b2bMinQty} onChange={(e) => setForm({ ...form, b2bMinQty: e.target.value })} />
-              </FormField>
-            </>
-          )}
+        {/* Price, Discount & Stock */}
+        <div className="grid gap-4 sm:grid-cols-3">
+          <FormField label="Price *">
+            <TextInput type="number" step="any" min="0" required value={form.basePrice} onChange={(e) => setForm({ ...form, basePrice: e.target.value })} />
+          </FormField>
           <FormField label="Discount (%)">
             <TextInput type="number" step="0.5" min="0" max="95" value={form.discountPercent} onChange={(e) => setForm({ ...form, discountPercent: e.target.value })} />
           </FormField>
