@@ -98,7 +98,7 @@ export default function AccountsPage() {
                       type="button"
                       disabled={b.pendingAmount <= 0}
                       onClick={() => { setError(''); setPayoutModal({ targetType: 'BRANCH', targetId: b.kitchenId, name: b.name, amount: b.pendingAmount }); }}
-                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Mark Paid
                     </button>
@@ -152,7 +152,7 @@ export default function AccountsPage() {
                       type="button"
                       disabled={p.pendingAmount <= 0}
                       onClick={() => { setError(''); setPayoutModal({ targetType: 'PARTNER', targetId: p.partnerId, name: p.fullName, amount: p.pendingAmount }); }}
-                      className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Mark Paid
                     </button>
@@ -229,7 +229,7 @@ export default function AccountsPage() {
             {error && <p className="text-sm text-red-400">{error}</p>}
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setPayoutModal(null)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300">Cancel</button>
-              <button type="submit" disabled={settle.isPending} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500">
+              <button type="submit" disabled={settle.isPending} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-500">
                 {settle.isPending ? 'Saving...' : 'Confirm Paid'}
               </button>
             </div>

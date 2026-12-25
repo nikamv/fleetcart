@@ -4,4 +4,4 @@
 
 :root { color-scheme: dark; }
 body { @apply bg-slate-50 text-slate-800 antialiased; }
-select option { background: #121212; color: #ededed; }
+select option { background: #110c0c; color: #f2eded; }
