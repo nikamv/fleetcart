@@ -10,7 +10,7 @@ const DUMMY_HASH = '$2b$10$2nwRCPMwGnMcMDyEI891AewE5x7Cu46kqRceA8VmxVYUyFQaZB74.
 
 export function signTokens(user) {
   const payload = { role: ROLES.OWNER, businessId: user.businessId };
-  const accessToken = jwt.sign(payload, env.JWT_ACCESS_SECRET, { subject: user.id, expiresIn: '15m' });
+  const accessToken = jwt.sign(payload, env.JWT_ACCESS_SECRET, { subject: user.id, expiresIn: '7d' });
   const refreshToken = jwt.sign({ ...payload, type: 'refresh' }, env.JWT_REFRESH_SECRET, {
     subject: user.id,
     expiresIn: '7d',

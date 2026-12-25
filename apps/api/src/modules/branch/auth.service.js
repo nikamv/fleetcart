@@ -12,7 +12,7 @@ export function signKitchenTokens(staff, kitchenIds) {
     businessId: staff.businessId,
     kitchenIds,
   };
-  const accessToken = jwt.sign(payload, env.JWT_ACCESS_SECRET, { subject: staff.id, expiresIn: '12h' });
+  const accessToken = jwt.sign(payload, env.JWT_ACCESS_SECRET, { subject: staff.id, expiresIn: '7d' });
   const refreshToken = jwt.sign({ ...payload, type: 'refresh' }, env.JWT_REFRESH_SECRET, {
     subject: staff.id,
     expiresIn: '7d',
