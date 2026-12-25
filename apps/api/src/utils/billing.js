@@ -46,14 +46,16 @@ export function calculateKitchenBill({ kitchen, lineItems, distanceKm = 0 }) {
 
   const deliveryEnabled = Boolean(kitchen?.deliveryChargeEnabled);
   const freeAbove = kitchen?.freeDeliveryAbove != null ? Number(kitchen.freeDeliveryAbove) : null;
-  const baseDelivery = Number(kitchen?.deliveryChargeAmount || 0);
-  const perKmRate = Number(kitchen?.deliveryChargePerKm || 0);
+  const baseKm = Math.max(0, Number(kitchen?.deliveryBaseKm ?? 0));
+  const baseDelivery = Math.max(0, Number(kitchen?.deliveryChargeAmount || 0));
+  const perKmRate = Math.max(0, Number(kitchen?.deliveryChargePerKm || 0));
   const distKm = Math.max(0, Number(distanceKm || 0));
+  const extraKm = distKm > baseKm ? distKm - baseKm : 0;
   const deliveryCharge = !deliveryEnabled
     ? 0
     : freeAbove != null && freeAbove > 0 && subtotalAmount >= freeAbove
       ? 0
-      : round2(baseDelivery + distKm * perKmRate);
+      : round2(baseDelivery + extraKm * perKmRate);
 
   const totalAmount = round2(subtotalAmount + (gstMode === 'EXCLUDE' ? gstAmount : 0) + deliveryCharge);
 

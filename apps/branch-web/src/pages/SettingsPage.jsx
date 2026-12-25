@@ -54,6 +54,7 @@ export default function SettingsPage() {
       prepTimeMins: Number(form.prepTimeMins || 30),
       discountPercent: Number(form.discountPercent || 0),
       deliveryChargeEnabled: Boolean(form.deliveryChargeEnabled),
+      deliveryBaseKm: Number(form.deliveryBaseKm ?? 2),
       deliveryChargeAmount: Number(form.deliveryChargeAmount || 0),
       deliveryChargePerKm: Number(form.deliveryChargePerKm || 0),
       freeDeliveryAbove: form.freeDeliveryAbove === '' ? null : Number(form.freeDeliveryAbove),
@@ -147,16 +148,26 @@ export default function SettingsPage() {
               </div>
 
               {form.deliveryChargeEnabled && (
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <FormField label="Per-km Rate (₹/km)">
-                    <TextInput type="number" step="0.5" min="0" max="200" value={form.deliveryChargePerKm ?? 0} onChange={(e) => setForm({ ...form, deliveryChargePerKm: e.target.value })} placeholder="e.g. 10" />
-                  </FormField>
-                  <FormField label="Base Fee (₹)">
-                    <TextInput type="number" step="1" min="0" max="500" value={form.deliveryChargeAmount} onChange={(e) => setForm({ ...form, deliveryChargeAmount: e.target.value })} />
-                  </FormField>
-                  <FormField label="Free Delivery Above ₹">
-                    <TextInput type="number" step="1" min="0" value={form.freeDeliveryAbove} onChange={(e) => setForm({ ...form, freeDeliveryAbove: e.target.value })} placeholder="e.g. 499" />
-                  </FormField>
+                <div className="space-y-3">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField label="Base Distance (km)">
+                      <TextInput type="number" step="0.5" min="0" max="50" value={form.deliveryBaseKm ?? 2} onChange={(e) => setForm({ ...form, deliveryBaseKm: e.target.value })} placeholder="e.g. 2" />
+                    </FormField>
+                    <FormField label="Base Fee (₹ up to base km)">
+                      <TextInput type="number" step="1" min="0" max="500" value={form.deliveryChargeAmount} onChange={(e) => setForm({ ...form, deliveryChargeAmount: e.target.value })} placeholder="e.g. 20" />
+                    </FormField>
+                    <FormField label="Extra Rate After Base km (₹/km)">
+                      <TextInput type="number" step="0.5" min="0" max="200" value={form.deliveryChargePerKm ?? 0} onChange={(e) => setForm({ ...form, deliveryChargePerKm: e.target.value })} placeholder="e.g. 5" />
+                    </FormField>
+                    <FormField label="Free Delivery Above ₹">
+                      <TextInput type="number" step="1" min="0" value={form.freeDeliveryAbove} onChange={(e) => setForm({ ...form, freeDeliveryAbove: e.target.value })} placeholder="e.g. 599" />
+                    </FormField>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Example: ≤ {Number(form.deliveryBaseKm ?? 2)} km = <strong>₹{Number(form.deliveryChargeAmount || 0)}</strong>
+                    {Number(form.deliveryChargePerKm || 0) > 0 ? ` · > ${Number(form.deliveryBaseKm ?? 2)} km adds ₹${Number(form.deliveryChargePerKm)}/km` : ''}
+                    {form.freeDeliveryAbove ? ` · Free on orders ≥ ₹${form.freeDeliveryAbove}` : ''}
+                  </p>
                 </div>
               )}
             </div>
