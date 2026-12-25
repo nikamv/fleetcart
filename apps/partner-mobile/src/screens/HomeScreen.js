@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
+import { initPartnerAlerts, notifyNewOffer, startRingtone, stopRingtone } from '../lib/ringtone';
 import { COLORS } from '../lib/theme';
 
 export default function HomeScreen() {
@@ -13,20 +14,57 @@ export default function HomeScreen() {
   const [activeOrder, setActiveOrder] = useState(null);
   const [otpInput, setOtpInput] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [isRinging, setIsRinging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const seenOfferIds = useRef(new Set());
+  const mutedRef = useRef(false);
+
+  useEffect(() => {
+    initPartnerAlerts();
+    return () => stopRingtone();
+  }, []);
 
   const loadOffers = useCallback(async () => {
     try {
       const res = await api.get('/partner/offers');
-      setOffers(res.data.data?.offers ?? []);
-      setActiveOrder(res.data.data?.activeOrder ?? null);
+      const nextOffers = res.data.data?.offers ?? [];
+      const nextActive = res.data.data?.activeOrder ?? null;
+      setOffers(nextOffers);
+      setActiveOrder(nextActive);
+
+      if (nextActive || nextOffers.length === 0) {
+        stopRingtone();
+        setIsRinging(false);
+        mutedRef.current = false;
+      } else {
+        const hasNew = nextOffers.some((o) => !seenOfferIds.current.has(o.orderId));
+        if (hasNew) {
+          mutedRef.current = false;
+          nextOffers.forEach((o) => {
+            if (!seenOfferIds.current.has(o.orderId)) {
+              seenOfferIds.current.add(o.orderId);
+              notifyNewOffer(o);
+            }
+          });
+        }
+        if (!mutedRef.current) {
+          startRingtone();
+          setIsRinging(true);
+        }
+      }
     } catch {
       // keep existing state
     } finally {
       setRefreshing(false);
     }
   }, []);
+
+  const silenceRingtone = () => {
+    mutedRef.current = true;
+    stopRingtone();
+    setIsRinging(false);
+  };
 
   useFocusEffect(
     useCallback(() => {
@@ -86,6 +124,7 @@ export default function HomeScreen() {
   };
 
   const acceptOffer = async (orderId) => {
+    silenceRingtone();
     setBusy(true);
     setError('');
     try {
@@ -100,6 +139,7 @@ export default function HomeScreen() {
   };
 
   const rejectOffer = async (orderId) => {
+    silenceRingtone();
     try {
       await api.post(`/partner/offers/${orderId}/reject`);
       await loadOffers();
@@ -227,7 +267,15 @@ export default function HomeScreen() {
       {/* Incoming Dispatch Pings */}
       {!activeOrder && (
         <View style={{ gap: 12 }}>
-          <Text style={styles.sectionTitle}>Incoming Order Alerts ({offers.length})</Text>
+          <View style={styles.rowBetween}>
+            <Text style={styles.sectionTitle}>Incoming Order Alerts ({offers.length})</Text>
+            {isRinging && (
+              <Pressable style={styles.muteBtn} onPress={silenceRingtone}>
+                <Ionicons name="volume-mute" size={14} color={COLORS.amber} />
+                <Text style={styles.muteBtnTxt}>Stop Ring</Text>
+              </Pressable>
+            )}
+          </View>
           {offers.length === 0 ? (
             <View style={styles.emptyBox}>
               <Ionicons name="radio-outline" size={28} color={COLORS.muted} />
@@ -279,6 +327,8 @@ const styles = StyleSheet.create({
   statusLbl: { fontSize: 11, fontWeight: '800' },
   err: { color: COLORS.danger, fontSize: 13, backgroundColor: 'rgba(239,68,68,0.1)', padding: 10, borderRadius: 10 },
   sectionTitle: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  muteBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderRadius: 999, borderWidth: 1, borderColor: COLORS.amber, backgroundColor: 'rgba(245, 158, 11, 0.14)', paddingHorizontal: 10, paddingVertical: 5 },
+  muteBtnTxt: { color: COLORS.amber, fontSize: 11, fontWeight: '800' },
   emptyBox: { backgroundColor: COLORS.surface, borderRadius: 14, padding: 28, alignItems: 'center', gap: 8, borderWidth: 1, borderColor: COLORS.border },
   emptyTxt: { color: COLORS.muted, fontSize: 13, textAlign: 'center' },
   offerCard: { backgroundColor: COLORS.surface, borderRadius: 14, padding: 16, gap: 8, borderWidth: 1, borderColor: COLORS.brandDark },
