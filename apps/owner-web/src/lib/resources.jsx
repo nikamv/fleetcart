@@ -58,7 +58,7 @@ export const RESOURCES = {
       { name: 'fullName', label: 'Full name', type: 'text', required: true },
       { name: 'email', label: 'Login email', type: 'email', required: true },
       { name: 'password', label: 'Password', type: 'password', help: 'Min 8 characters. On edit, leave blank to keep the current password.' },
-      { name: 'role', label: 'Role', type: 'select', required: true, default: 'KITCHEN_STAFF', options: [{ value: 'KITCHEN_MANAGER', label: 'Branch manager' }, { value: 'KITCHEN_STAFF', label: 'Branch staff' }] },
+      { name: 'role', label: 'Role', type: 'select', required: true, default: 'KITCHEN_MANAGER', options: [{ value: 'KITCHEN_MANAGER', label: 'Branch manager' }, { value: 'KITCHEN_STAFF', label: 'Branch staff' }] },
       { name: 'kitchenIds', label: 'Assigned branches', type: 'multiselect', optionsFrom: { path: 'branches' }, emptyText: 'Create a branch first.' },
       active,
     ],

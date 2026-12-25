@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Controller, useFieldArray, useForm } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, Plus, Search, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Button, FormField, Select, TextArea, TextInput } from './FormElements.jsx';
 import MapLocationPicker from './MapLocationPicker.jsx';
@@ -67,24 +67,95 @@ function useOptions(optionsFrom) {
 
 function MultiSelect({ field, control, name }) {
   const options = useOptions(field.optionsFrom);
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+
   return (
     <Controller
       control={control}
       name={name}
-      render={({ field: { value = [], onChange } }) => (
-        <div className="flex flex-wrap gap-2">
-          {options.length === 0 && <span className="text-xs text-slate-500">{field.emptyText ?? 'No options available yet.'}</span>}
-          {options.map((o) => {
-            const on = value.includes(o.value);
-            return (
-              <label key={o.value} className={`cursor-pointer rounded-full border px-3 py-1 text-xs ${on ? 'border-brand-500 bg-brand-500/15 text-brand-500' : 'border-slate-300 text-slate-600'}`}>
-                <input type="checkbox" className="hidden" checked={on} onChange={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])} />
-                {o.label}
-              </label>
-            );
-          })}
-        </div>
-      )}
+      render={({ field: { value = [], onChange } }) => {
+        const selectedSet = new Set(value);
+        const filtered = options.filter((o) => o.label.toLowerCase().includes(search.trim().toLowerCase()));
+        const selectedItems = options.filter((o) => selectedSet.has(o.value));
+
+        return (
+          <div className="relative space-y-2">
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              className="flex w-full items-center justify-between rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-left text-sm text-slate-800 hover:border-slate-400"
+            >
+              <span className="truncate">
+                {selectedItems.length > 0
+                  ? `${selectedItems.length} branch${selectedItems.length > 1 ? 'es' : ''} selected`
+                  : 'Select branches...'}
+              </span>
+              <ChevronDown size={16} className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+            </button>
+
+            {selectedItems.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {selectedItems.map((o) => (
+                  <span key={o.value} className="inline-flex items-center gap-1 rounded-full border border-brand-500/40 bg-brand-500/15 px-2.5 py-0.5 text-xs text-brand-500">
+                    {o.label}
+                    <button
+                      type="button"
+                      onClick={() => onChange(value.filter((x) => x !== o.value))}
+                      className="hover:text-white"
+                      aria-label={`Remove ${o.label}`}
+                    >
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {open && (
+              <div className="rounded-lg border border-slate-300 bg-surface p-2 shadow-xl">
+                <div className="relative mb-2">
+                  <Search size={14} className="absolute left-2.5 top-2.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Search branches..."
+                    className="w-full rounded-md border border-slate-300 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-800 outline-none focus:ring-1 focus:ring-brand-500"
+                  />
+                </div>
+                <div className="max-h-44 space-y-1 overflow-y-auto">
+                  {filtered.length === 0 ? (
+                    <div className="py-3 text-center text-xs text-slate-500">
+                      {options.length === 0 ? (field.emptyText ?? 'No options available yet.') : 'No matching branches.'}
+                    </div>
+                  ) : (
+                    filtered.map((o) => {
+                      const on = selectedSet.has(o.value);
+                      return (
+                        <label
+                          key={o.value}
+                          className={`flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-xs ${
+                            on ? 'bg-brand-500/15 text-brand-500 font-medium' : 'text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            className="h-3.5 w-3.5 accent-brand-500"
+                            checked={on}
+                            onChange={() => onChange(on ? value.filter((x) => x !== o.value) : [...value, o.value])}
+                          />
+                          <span>{o.label}</span>
+                        </label>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      }}
     />
   );
 }
