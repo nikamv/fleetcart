@@ -106,7 +106,7 @@ export default function LoginScreen({ navigation }) {
           <Text style={styles.brand}>
             FLEET<Text style={{ color: COLORS.brand }}>CART</Text>
           </Text>
-          <Text style={styles.sub}>Fresh high-protein meals · Delivered fast</Text>
+          <Text style={styles.sub}>Food, Cafe, Groceries &amp; More · Delivered Fast</Text>
         </Animated.View>
 
         <Animated.View style={[styles.card, { opacity: fadeAnim, transform: [{ translateY: slideAnim }] }]}>

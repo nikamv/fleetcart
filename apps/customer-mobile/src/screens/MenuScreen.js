@@ -3,7 +3,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../lib/api';
-import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { COLORS } from '../lib/theme';
 import ProductCard from '../components/ProductCard';
@@ -12,7 +11,6 @@ import ProductCustomizerModal from '../components/ProductCustomizerModal';
 const TYPE_TABS = ['ALL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'GROCERY', 'COMBO', 'B2B_BULK'];
 
 export default function MenuScreen({ navigation }) {
-  const { user } = useAuth();
   const { addItem, orderType, setOrderType, itemCount, totalPrice } = useCart();
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState('');
@@ -47,12 +45,6 @@ export default function MenuScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      {user?.dailyCalories ? (
-        <View style={styles.banner}>
-          <Text style={styles.bannerText}>Goal: {user.goal ?? 'Fitness'} · Daily target: {user.dailyCalories} kcal</Text>
-        </View>
-      ) : null}
-
       <View style={styles.controls}>
         <View style={styles.modeRow}>
           {['B2C', 'B2B'].map((m) => (
@@ -103,7 +95,7 @@ export default function MenuScreen({ navigation }) {
         </Pressable>
       )}
 
-      <ProductCustomizerModal product={selected} onClose={() => setSelected(null)} onAddToCart={addItem} />
+      <ProductCustomizerModal product={selected} orderType={orderType} onClose={() => setSelected(null)} onAddToCart={addItem} />
     </View>
   );
 }

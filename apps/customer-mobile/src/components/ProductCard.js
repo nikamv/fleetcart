@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, DIET_LABELS } from '../lib/theme';
+import { COLORS } from '../lib/theme';
 
 export default function ProductCard({ item, orderType = 'B2C', onCustomize, onQuickAdd }) {
   const minQty = orderType === 'B2B' ? Number(item.b2bMinQty ?? 10) : 1;
@@ -19,6 +19,11 @@ export default function ProductCard({ item, orderType = 'B2C', onCustomize, onQu
   const finalPrice = orderType === 'B2B' && b2bPrice != null ? b2bPrice : Number(item.discountedPrice ?? basePrice);
   const etaLabel = item.etaLabel ?? '25-35 mins';
   const thumb = Array.isArray(item.images) && item.images.length > 0 ? item.images[0] : null;
+  const attrs = Array.isArray(item.attributeValues) && item.attributeValues.length > 0
+    ? item.attributeValues.slice(0, 3).map((a) => `${a.attrLabel || a.attrKey}: ${a.attrValue}`)
+    : (item.attributes && typeof item.attributes === 'object'
+      ? Object.entries(item.attributes).slice(0, 3).map(([k, v]) => `${k}: ${String(v)}`)
+      : []);
 
   const inc = () => setQty((q) => Math.min(Math.max(minQty, stock), q + 1));
   const dec = () => setQty((q) => Math.max(minQty, q - 1));
@@ -47,7 +52,12 @@ export default function ProductCard({ item, orderType = 'B2C', onCustomize, onQu
           <View style={{ flex: 1, paddingRight: 8 }}>
             <View style={styles.titleRow}>
               <Text style={styles.name}>{item.name}</Text>
-              {!!item.productType && item.productType !== 'MEAL' && (
+              {!!item.category?.name && (
+                <View style={styles.catBadge}>
+                  <Text style={styles.catText}>{item.category.name}</Text>
+                </View>
+              )}
+              {!!item.productType && item.productType !== 'GENERAL' && (
                 <View style={styles.typeBadge}>
                   <Text style={styles.typeText}>{item.productType.replaceAll('_', ' ')}</Text>
                 </View>
@@ -68,13 +78,17 @@ export default function ProductCard({ item, orderType = 'B2C', onCustomize, onQu
                 <Ionicons name="storefront-outline" size={12} color={COLORS.muted} />
                 <Text style={styles.branchText}>
                   {item.kitchen.name}{item.kitchen.city ? ` · ${item.kitchen.city}` : ''}
+                  {!soldOut ? ` · ⚡ ${etaLabel}` : ''}
                 </Text>
               </View>
             )}
-            <Text style={styles.meta}>
-              {DIET_LABELS[item.dietType]} · {Number(item.calories)} kcal · {Number(item.proteinG)}g Protein
-              {!soldOut ? ` · ⚡ ${etaLabel}` : ''}
-            </Text>
+            {attrs.length > 0 ? (
+              <Text style={styles.meta} numberOfLines={1}>{attrs.join(' · ')}</Text>
+            ) : Number(item.calories) > 0 ? (
+              <Text style={styles.meta}>{Number(item.calories)} kcal · {Number(item.proteinG)}g Protein</Text>
+            ) : !!item.description ? (
+              <Text style={styles.meta} numberOfLines={1}>{item.description}</Text>
+            ) : null}
             {orderType === 'B2B' && (
               <Text style={styles.b2bHint}>B2B Bulk · Min {minQty} units</Text>
             )}
@@ -127,6 +141,8 @@ const styles = StyleSheet.create({
   thumb: { width: 56, height: 56, borderRadius: 10, backgroundColor: COLORS.bg },
   titleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   name: { color: '#fff', fontSize: 15, fontWeight: '700' },
+  catBadge: { backgroundColor: 'rgba(249,115,22,0.16)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
+  catText: { color: COLORS.brand, fontSize: 10, fontWeight: '700' },
   typeBadge: { backgroundColor: 'rgba(56,189,248,0.16)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   typeText: { color: '#38bdf8', fontSize: 10, fontWeight: '700' },
   trendBadge: { backgroundColor: 'rgba(245,158,11,0.18)', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },

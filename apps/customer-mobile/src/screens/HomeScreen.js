@@ -3,37 +3,16 @@ import { useFocusEffect } from '@react-navigation/native';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../lib/api';
-import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
-import { calculateNutritionFromSteps, loadActivityPrefs } from '../lib/fitness';
 import { COLORS } from '../lib/theme';
 import ProductCard from '../components/ProductCard';
 import ProductCustomizerModal from '../components/ProductCustomizerModal';
 
-const FILTERS = ['All', 'Veg', 'Non-Veg', 'High Protein'];
-
-function matchGoal(goalStr) {
-  const g = (goalStr ?? '').toLowerCase();
-  if (g.includes('fat') || g.includes('loss') || g.includes('cut')) return 'Fat loss';
-  if (g.includes('muscle') || g.includes('bulk') || g.includes('gain')) return 'Muscle gain';
-  return 'Maintenance';
-}
-
-function DietDot({ type }) {
-  const isNonVeg = type === 'NON_VEG';
-  const color = isNonVeg ? '#ef4444' : type === 'EGG' ? '#f59e0b' : '#10b981';
-  return (
-    <View style={[styles.dietBox, { borderColor: color }]}>
-      <View style={[styles.dietDot, { backgroundColor: color }]} />
-    </View>
-  );
-}
+const FILTERS = ['All', 'Food', 'Cafe', 'Pizza', 'Snacks', 'Hotel', 'Grocery', 'Diet'];
 
 export default function HomeScreen({ navigation }) {
-  const { user } = useAuth();
   const { addItem, orderType, setOrderType, itemCount, totalPrice } = useCart();
   const [products, setProducts] = useState([]);
-  const [activity, setActivity] = useState({ steps: 8000, weightKg: 70 });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -41,23 +20,15 @@ export default function HomeScreen({ navigation }) {
   const [filter, setFilter] = useState('All');
   const [selectedProduct, setSelectedProduct] = useState(null);
 
-  const activeGoalKey = matchGoal(user?.goal);
-  const stepPlan = useMemo(
-    () => calculateNutritionFromSteps({ steps: activity.steps, weightKg: activity.weightKg, goal: activeGoalKey }),
-    [activity.steps, activity.weightKg, activeGoalKey],
-  );
-
   const loadProducts = useCallback(async () => {
     setLoadError('');
     try {
-      const [prodRes, prefs] = await Promise.all([
-        api.get('/customer/products', { params: { type: orderType, ...(search.trim() ? { q: search.trim() } : {}) } }),
-        loadActivityPrefs(),
-      ]);
+      const prodRes = await api.get('/customer/products', {
+        params: { type: orderType, ...(search.trim() ? { q: search.trim() } : {}) },
+      });
       setProducts(prodRes.data.data ?? []);
-      setActivity(prefs);
     } catch (e) {
-      setLoadError(e.userMessage ?? 'Could not load meals');
+      setLoadError(e.userMessage ?? 'Could not load products');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -74,34 +45,34 @@ export default function HomeScreen({ navigation }) {
         id: `deal-${p.id}`,
         tag: `${Number(p.discountPercent)}% OFF`,
         title: p.name,
-        sub: `${p.kitchen?.name ?? 'Kitchen'} · ₹${Number(p.discountedPrice ?? p.basePrice).toFixed(0)}`,
-        bg: '#0f291e',
-        accent: '#10b981',
+        sub: `${p.kitchen?.name ?? 'Branch'} · ₹${Number(p.discountedPrice ?? p.basePrice).toFixed(0)}`,
+        bg: '#2b1608',
+        accent: COLORS.brand,
         onPress: () => setSelectedProduct(p),
       }));
 
     list.push(
       {
-        id: 'promo-protein',
-        tag: 'HIGH PROTEIN',
-        title: '25g+ Protein Meals',
-        sub: 'Tap to filter lean recovery bowls',
+        id: 'promo-b2b',
+        tag: 'BULK / B2B',
+        title: 'Wholesale & Bulk Orders',
+        sub: 'Switch to B2B mode for bulk pricing',
         bg: '#0f2233',
         accent: '#38bdf8',
-        onPress: () => setFilter('High Protein'),
+        onPress: () => setOrderType('B2B'),
       },
       {
-        id: 'promo-steps',
-        tag: `${(activity.steps / 1000).toFixed(0)}K STEPS`,
-        title: `${stepPlan.recommendedKcal} kcal · ${stepPlan.proteinG}g P`,
-        sub: `~${stepPlan.burnKcal} kcal walk burn · Adjust`,
-        bg: '#2a1f0d',
+        id: 'promo-explore',
+        tag: 'MARKETPLACE',
+        title: 'Food, Cafe, Pizza & More',
+        sub: 'Browse all branches & categories',
+        bg: '#1c1917',
         accent: '#f59e0b',
-        onPress: () => navigation.navigate('Profile'),
+        onPress: () => navigation.navigate('Menu'),
       },
     );
     return list;
-  }, [products, activity.steps, stepPlan, navigation]);
+  }, [products, setOrderType, navigation]);
 
   const trendingProducts = useMemo(() => {
     const t = products.filter((p) => p.isTrending && !p.isSoldOut && Number(p.stockQty ?? 0) > 0);
@@ -115,10 +86,11 @@ export default function HomeScreen({ navigation }) {
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
-      if (q && !p.name.toLowerCase().includes(q) && !(p.kitchen?.name ?? '').toLowerCase().includes(q)) return false;
-      if (filter === 'High Protein') return Number(p.proteinG) >= 25;
-      if (filter === 'Veg') return p.dietType === 'VEG' || p.dietType === 'VEGAN';
-      if (filter === 'Non-Veg') return p.dietType === 'NON_VEG';
+      if (q && !p.name.toLowerCase().includes(q) && !(p.kitchen?.name ?? '').toLowerCase().includes(q) && !(p.category?.name ?? '').toLowerCase().includes(q)) return false;
+      if (filter !== 'All') {
+        const want = filter.toUpperCase();
+        if (p.productType !== want && !(p.category?.name ?? '').toUpperCase().includes(want)) return false;
+      }
       return true;
     });
   }, [products, filter, search]);
@@ -187,13 +159,10 @@ export default function HomeScreen({ navigation }) {
                 return (
                   <Pressable key={item.id} onPress={() => setSelectedProduct(item)} style={styles.trendCard}>
                     <View style={styles.trendTop}>
-                      <DietDot type={item.dietType} />
+                      <Text style={styles.trendCat} numberOfLines={1}>{item.category?.name || item.productType}</Text>
                       {disc > 0 && <Text style={styles.trendDisc}>{disc}% OFF</Text>}
                     </View>
                     <Text style={styles.trendName} numberOfLines={1}>{item.name}</Text>
-                    <Text style={styles.trendMeta} numberOfLines={1}>
-                      {Number(item.calories)} kcal · {Number(item.proteinG)}g P
-                    </Text>
                     {!!item.kitchen?.name && (
                       <Text style={styles.trendBranch} numberOfLines={1}>{item.kitchen.name}</Text>
                     )}
@@ -259,10 +228,10 @@ export default function HomeScreen({ navigation }) {
           </View>
         )}
 
-        {/* Filter Chips + Meal List */}
+        {/* Filter Chips + Product Feed */}
         <View style={styles.section}>
           <View style={styles.secHead}>
-            <Text style={styles.secTitle}>Fresh Meals for You</Text>
+            <Text style={styles.secTitle}>Explore Products</Text>
           </View>
 
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
@@ -306,6 +275,7 @@ export default function HomeScreen({ navigation }) {
 
       <ProductCustomizerModal
         product={selectedProduct}
+        orderType={orderType}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={addItem}
       />
@@ -361,16 +331,15 @@ const styles = StyleSheet.create({
     width: 156, backgroundColor: COLORS.surface, borderRadius: 14, padding: 12,
   },
   trendTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  dietBox: { width: 14, height: 14, borderWidth: 1.5, borderRadius: 3, justifyContent: 'center', alignItems: 'center' },
-  dietDot: { width: 6, height: 6, borderRadius: 3 },
-  trendDisc: { color: COLORS.brand, fontSize: 10, fontWeight: '800' },
+  trendCat: { color: COLORS.brand, fontSize: 10, fontWeight: '700', flex: 1, paddingRight: 4 },
+  trendDisc: { color: COLORS.success, fontSize: 10, fontWeight: '800' },
   trendName: { color: '#fff', fontSize: 14, fontWeight: '700' },
   trendMeta: { color: COLORS.muted, fontSize: 11, marginTop: 3 },
   trendBranch: { color: COLORS.muted, fontSize: 10, marginTop: 2 },
   trendFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 },
   trendPrice: { color: '#fff', fontSize: 14, fontWeight: '800' },
   trendAdd: {
-    backgroundColor: 'rgba(16,185,129,0.16)', borderColor: COLORS.brand, borderWidth: 1,
+    backgroundColor: 'rgba(249,115,22,0.16)', borderColor: COLORS.brand, borderWidth: 1,
     borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4,
   },
   trendAddText: { color: COLORS.brand, fontSize: 11, fontWeight: '800' },

@@ -61,7 +61,12 @@ export default function OrdersScreen() {
           return (
             <View style={styles.card}>
               <View style={styles.row}>
-                <Text style={styles.orderId}>Order #{item.id.slice(0, 8)}</Text>
+                <View>
+                  <Text style={styles.orderId}>Order #{item.id.slice(0, 8)}</Text>
+                  {!!item.kitchen?.name && (
+                    <Text style={styles.branchSub}>{item.kitchen.name}{item.kitchen.city ? ` · ${item.kitchen.city}` : ''}</Text>
+                  )}
+                </View>
                 <Text style={styles.total}>₹{Number(item.totalAmount).toFixed(0)}</Text>
               </View>
 
@@ -137,7 +142,7 @@ export default function OrdersScreen() {
                 <View style={styles.itemsBox}>
                   {item.itemsSummary.map((s, idx) => (
                     <Text key={idx} style={styles.itemLine}>
-                      {s.quantity}x {s.name}{s.options?.length ? ` (${s.options.join(', ')})` : ''} · {s.calories} kcal
+                      {s.quantity}x {s.name}{s.options?.length ? ` (${s.options.join(', ')})` : ''} · ₹{Number(s.unitPrice * s.quantity).toFixed(0)}
                     </Text>
                   ))}
                 </View>
@@ -158,6 +163,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: COLORS.surface, borderColor: COLORS.border, borderWidth: 1, borderRadius: 16, padding: 14, gap: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   orderId: { color: '#fff', fontWeight: '700', fontSize: 15 },
+  branchSub: { color: COLORS.muted, fontSize: 11, marginTop: 2 },
   total: { color: COLORS.brand, fontWeight: '800', fontSize: 17 },
   statusBanner: { backgroundColor: 'rgba(16,185,129,0.12)', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   statusBannerCancel: { backgroundColor: 'rgba(239,68,68,0.12)' },

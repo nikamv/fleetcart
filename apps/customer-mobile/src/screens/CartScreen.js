@@ -6,13 +6,21 @@ import { useAuth } from '../lib/auth';
 import { useCart } from '../lib/cart';
 import { COLORS } from '../lib/theme';
 
+function parseCoordsFromUrl(url) {
+  if (!url) return {};
+  const m = /(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/.exec(url);
+  if (!m) return {};
+  return { deliveryLat: Number(m[1]), deliveryLng: Number(m[2]) };
+}
+
 export default function CartScreen({ navigation }) {
   const { user } = useAuth();
-  const { items, orderType, updateQty, removeItem, totalPrice, totalCalories } = useCart();
+  const { items, orderType, updateQty, removeItem, totalPrice } = useCart();
   const [address, setAddress] = useState(user?.address ?? '');
   const [quote, setQuote] = useState(null);
   const [quoting, setQuoting] = useState(false);
   const [error, setError] = useState('');
+  const coords = parseCoordsFromUrl(user?.locationUrl);
 
   useEffect(() => {
     if (!address && user?.address) setAddress(user.address);
@@ -28,6 +36,7 @@ export default function CartScreen({ navigation }) {
     api
       .post('/customer/checkout-quote', {
         orderType,
+        ...coords,
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity, optionIds: i.optionIds })),
       })
       .then((res) => {
@@ -40,7 +49,7 @@ export default function CartScreen({ navigation }) {
         if (active) setQuoting(false);
       });
     return () => { active = false; };
-  }, [items, orderType]);
+  }, [items, orderType, user?.locationUrl]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const payableTotal = quote ? Number(quote.totalAmount) : totalPrice;
   const etaLabel = quote?.etaLabel ?? '25-35 mins';
@@ -51,6 +60,7 @@ export default function CartScreen({ navigation }) {
     navigation.navigate('Payment', {
       deliveryAddress: address.trim(),
       deliverySlot: etaLabel,
+      ...coords,
       quote,
     });
   };
@@ -79,21 +89,24 @@ export default function CartScreen({ navigation }) {
       </View>
 
       <Text style={styles.section}>Cart Items</Text>
-      {items.map((item) => (
-        <View key={item.key} style={styles.itemCard}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.itemName}>{item.name}</Text>
-            {item.optionNames.length > 0 && <Text style={styles.itemOpts}>+ {item.optionNames.join(', ')}</Text>}
-            <Text style={styles.itemMeta}>₹{(item.unitPrice * item.quantity).toFixed(0)} · {Math.round(item.unitCalories * item.quantity)} kcal</Text>
+      {items.map((item) => {
+        const unit = orderType === 'B2B' && item.b2bPrice != null ? Number(item.b2bPrice) : Number(item.unitPrice);
+        return (
+          <View key={item.key} style={styles.itemCard}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.itemName}>{item.name}</Text>
+              {item.optionNames.length > 0 && <Text style={styles.itemOpts}>+ {item.optionNames.join(', ')}</Text>}
+              <Text style={styles.itemMeta}>₹{(unit * item.quantity).toFixed(0)} · {item.quantity} × ₹{unit.toFixed(0)}</Text>
+            </View>
+            <View style={styles.qtyBox}>
+              <Pressable onPress={() => updateQty(item.key, -1)} style={styles.qtyBtn}><Text style={styles.qtyBtnText}>-</Text></Pressable>
+              <Text style={styles.qtyVal}>{item.quantity}</Text>
+              <Pressable onPress={() => updateQty(item.key, 1)} style={styles.qtyBtn}><Text style={styles.qtyBtnText}>+</Text></Pressable>
+            </View>
+            <Pressable onPress={() => removeItem(item.key)} style={styles.delBtn}><Text style={styles.delText}>✕</Text></Pressable>
           </View>
-          <View style={styles.qtyBox}>
-            <Pressable onPress={() => updateQty(item.key, -1)} style={styles.qtyBtn}><Text style={styles.qtyBtnText}>-</Text></Pressable>
-            <Text style={styles.qtyVal}>{item.quantity}</Text>
-            <Pressable onPress={() => updateQty(item.key, 1)} style={styles.qtyBtn}><Text style={styles.qtyBtnText}>+</Text></Pressable>
-          </View>
-          <Pressable onPress={() => removeItem(item.key)} style={styles.delBtn}><Text style={styles.delText}>✕</Text></Pressable>
-        </View>
-      ))}
+        );
+      })}
 
       <Text style={styles.section}>Delivery Address *</Text>
       <TextInput
@@ -107,7 +120,7 @@ export default function CartScreen({ navigation }) {
 
       <View style={styles.summary}>
         <View style={styles.sumRow}>
-          <Text style={styles.sumLabel}>Item Total ({Math.round(totalCalories)} kcal)</Text>
+          <Text style={styles.sumLabel}>Item Total</Text>
           <Text style={styles.sumVal}>₹{(quote?.subtotalAmount ?? totalPrice).toFixed(2)}</Text>
         </View>
         {Number(quote?.discountAmount ?? 0) > 0 && (

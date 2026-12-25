@@ -8,7 +8,7 @@ import { useCart } from '../lib/cart';
 import { COLORS } from '../lib/theme';
 
 export default function PaymentScreen({ route, navigation }) {
-  const { deliveryAddress, deliverySlot, quote } = route.params ?? {};
+  const { deliveryAddress, deliverySlot, deliveryLat, deliveryLng, quote } = route.params ?? {};
   const { user } = useAuth();
   const { items, orderType, clearCart, totalPrice, totalCalories, itemCount } = useCart();
   const payableAmount = quote ? Number(quote.totalAmount) : totalPrice;
@@ -36,6 +36,8 @@ export default function PaymentScreen({ route, navigation }) {
         orderType,
         deliveryAddress,
         deliveryLocationUrl: user?.locationUrl || null,
+        deliveryLat: deliveryLat ?? null,
+        deliveryLng: deliveryLng ?? null,
         deliverySlot,
         paymentMethod: method,
         paymentProvider: method === 'ONLINE' ? 'RAZORPAY' : 'COD',
