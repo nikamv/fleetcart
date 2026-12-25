@@ -27,8 +27,10 @@ export const PRODUCT_TYPES = Object.freeze({
   GROCERY: 'GROCERY',
   SUPPLEMENT: 'SUPPLEMENT',
   MEAL: 'MEAL',
+  DIET: 'DIET',
   B2B_BULK: 'B2B_BULK',
   COMBO: 'COMBO',
+  OTHER: 'OTHER',
 });
 
 export const ORDER_TYPES = Object.freeze({

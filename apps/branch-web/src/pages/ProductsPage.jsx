@@ -8,7 +8,7 @@ import { money } from '../lib/format.js';
 import { ActiveBadge, Badge, Button, EmptyState, ErrorState, FormField, LoadingState, Modal, PageHeader, Select, TextInput } from '../components/UI.jsx';
 import FormBuilderModal from '../components/FormBuilderModal.jsx';
 
-const PRODUCT_TYPES = ['GENERAL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'GROCERY', 'SUPPLEMENT', 'MEAL', 'B2B_BULK', 'COMBO'];
+const PRODUCT_TYPES = ['GENERAL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'GROCERY', 'SUPPLEMENT', 'MEAL', 'DIET', 'B2B_BULK', 'COMBO', 'OTHER'];
 
 const emptyProduct = () => ({
   name: '',

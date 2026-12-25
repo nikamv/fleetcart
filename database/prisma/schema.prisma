@@ -48,8 +48,10 @@ enum ProductType {
   GROCERY
   SUPPLEMENT
   MEAL
+  DIET
   B2B_BULK
   COMBO
+  OTHER
 }
 
 enum OrderType {
