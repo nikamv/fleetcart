@@ -4,6 +4,7 @@ import { FlatList, Linking, Pressable, RefreshControl, StyleSheet, Text, View } 
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../lib/api';
 import { COLORS } from '../lib/theme';
+import LiveTrackingMap from '../components/LiveTrackingMap';
 
 const STEPS = [
   { key: 'PENDING', label: 'Placed', icon: 'receipt-outline' },
@@ -42,7 +43,7 @@ export default function OrdersScreen() {
   useFocusEffect(
     useCallback(() => {
       load();
-      const timer = setInterval(load, 8000);
+      const timer = setInterval(load, 5000);
       return () => clearInterval(timer);
     }, [load]),
   );
@@ -97,6 +98,11 @@ export default function OrdersScreen() {
                     );
                   })}
                 </View>
+              )}
+
+              {/* Live Route & Moving Bike Map when partner is assigned / picked up */}
+              {!cancelled && item.status !== 'DELIVERED' && (item.partner || ['PICKED_UP', 'OUT_FOR_DELIVERY'].includes(item.status)) && (
+                <LiveTrackingMap order={item} />
               )}
 
               {/* Delivery Details & Live Partner Info */}

@@ -7,12 +7,13 @@ import { useAuth } from '../lib/auth.jsx';
 import { dateTime, money } from '../lib/format.js';
 import { Badge, Button, DataTable, ErrorState, FormField, LoadingState, Modal, PageHeader, Select, TextInput } from '../components/UI.jsx';
 
-const STATUSES = ['PENDING', 'CONFIRMED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
+const STATUSES = ['PENDING', 'CONFIRMED', 'PREPARING', 'PICKED_UP', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED'];
 
 const STAGE_STYLES = {
   PENDING: 'border-amber-500/40 bg-amber-500/15 text-amber-300',
   CONFIRMED: 'border-sky-500/40 bg-sky-500/15 text-sky-300',
   PREPARING: 'border-purple-500/40 bg-purple-500/15 text-purple-300',
+  PICKED_UP: 'border-indigo-500/40 bg-indigo-500/15 text-indigo-300',
   OUT_FOR_DELIVERY: 'border-cyan-500/40 bg-cyan-500/15 text-cyan-300',
   DELIVERED: 'border-emerald-500/40 bg-emerald-500/15 text-emerald-400',
   CANCELLED: 'border-red-500/40 bg-red-500/15 text-red-400',
@@ -137,6 +138,20 @@ export default function OrdersPage() {
                   <Badge tone={r.paymentMethod === 'ONLINE' ? 'blue' : 'amber'}>{r.paymentMethod}</Badge>
                   <div className="text-xs text-slate-500">{r.paymentStatus}</div>
                 </div>
+              ),
+            },
+            {
+              key: 'partner', header: 'Partner',
+              render: (r) => r.partner ? (
+                <div className="text-xs">
+                  <div className="font-semibold text-slate-200">{r.partner.fullName}</div>
+                  {r.partner.phone && <div className="text-slate-400">{r.partner.phone}</div>}
+                  {r.partner.vehicleNumber && <div className="text-sky-400">{r.partner.vehicleNumber}</div>}
+                </div>
+              ) : (
+                <span className="text-xs text-slate-500">
+                  {['CONFIRMED', 'PREPARING'].includes(r.status) ? 'Pinging partners...' : 'Unassigned'}
+                </span>
               ),
             },
             {

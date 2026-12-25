@@ -129,6 +129,25 @@ router.post('/offers/:orderId/accept', validate({ params: orderIdParams }), wrap
     partnerId: partner.id,
   }));
 
+  const [customer] = await Promise.all([
+    prisma.csUser.findUnique({ where: { id: order.customerId }, select: { pushToken: true } }),
+    prisma.coNotification.create({
+      data: {
+        customerId: order.customerId,
+        orderId: order.id,
+        title: 'Partner Assigned',
+        message: `${partner.fullName} (${partner.vehicleType || 'Bike'}) is heading to pick up your order #${order.id.slice(0, 8)}.`,
+      },
+    }),
+  ]);
+  if (customer?.pushToken) {
+    sendExpoPush(customer.pushToken, {
+      title: 'Delivery Partner Assigned',
+      body: `${partner.fullName} is heading to pick up your order.`,
+      data: { orderId: order.id },
+    });
+  }
+
   res.json({ success: true, data: order });
 }));
 
