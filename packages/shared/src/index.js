@@ -16,9 +16,17 @@ export const ROLES = Object.freeze({
 });
 
 export const PRODUCT_TYPES = Object.freeze({
-  MEAL: 'MEAL',
+  GENERAL: 'GENERAL',
+  FOOD: 'FOOD',
+  CAFE: 'CAFE',
+  HOTEL: 'HOTEL',
+  PIZZA: 'PIZZA',
+  SNACKS: 'SNACKS',
+  BEVERAGE: 'BEVERAGE',
+  BAKERY: 'BAKERY',
   GROCERY: 'GROCERY',
   SUPPLEMENT: 'SUPPLEMENT',
+  MEAL: 'MEAL',
   B2B_BULK: 'B2B_BULK',
   COMBO: 'COMBO',
 });

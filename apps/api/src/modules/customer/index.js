@@ -142,7 +142,7 @@ router.get('/products', wrap(async (req, res) => {
     andClauses.push({ OR: [{ kitchenId: null }, { kitchen: { supportsB2C: true } }] });
   } else if (type === 'COMBO') {
     andClauses.push({ OR: [{ isCombo: true }, { productType: 'COMBO' }] });
-  } else if (['MEAL', 'GROCERY', 'SUPPLEMENT', 'B2B_BULK'].includes(type)) {
+  } else if (['GENERAL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'MEAL', 'GROCERY', 'SUPPLEMENT', 'B2B_BULK'].includes(type)) {
     andClauses.push({ productType: type });
   }
 

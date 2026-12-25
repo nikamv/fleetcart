@@ -34,7 +34,7 @@ const productSchema = z.object({
   name: z.string().trim().min(2, 'Product name must be at least 2 characters').max(120),
   description: z.string().trim().max(500).nullish(),
   categoryId: z.string().uuid().nullish(),
-  productType: z.enum(['MEAL', 'GROCERY', 'SUPPLEMENT', 'B2B_BULK', 'COMBO']).default('MEAL'),
+  productType: z.enum(['GENERAL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'GROCERY', 'SUPPLEMENT', 'MEAL', 'B2B_BULK', 'COMBO']).default('GENERAL'),
   dietType: z.enum(['VEG', 'NON_VEG', 'EGG', 'VEGAN']).default('VEG'),
   basePrice: z.coerce.number().min(0, 'Price must be 0 or more').default(0),
   b2bPrice: z.coerce.number().min(0).nullish(),

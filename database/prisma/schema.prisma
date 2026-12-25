@@ -37,9 +37,17 @@ enum OrderStatus {
 }
 
 enum ProductType {
-  MEAL
+  GENERAL
+  FOOD
+  CAFE
+  HOTEL
+  PIZZA
+  SNACKS
+  BEVERAGE
+  BAKERY
   GROCERY
   SUPPLEMENT
+  MEAL
   B2B_BULK
   COMBO
 }
@@ -414,7 +422,7 @@ model CoMeal {
   categoryId      String?     @map("category_id") @db.Uuid
   name            String
   description     String?
-  productType     ProductType @default(MEAL) @map("product_type")
+  productType     ProductType @default(GENERAL) @map("product_type")
   dietType        DietType    @default(VEG) @map("diet_type")
   basePrice       Decimal     @default(0) @map("base_price") @db.Decimal(12, 2)
   b2bPrice        Decimal?    @map("b2b_price") @db.Decimal(12, 2)

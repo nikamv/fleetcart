@@ -8,13 +8,13 @@ import { DIET_LABELS, money, num } from '../lib/format.js';
 import { ActiveBadge, Badge, Button, EmptyState, ErrorState, FormField, LoadingState, Modal, PageHeader, Select, TextInput } from '../components/UI.jsx';
 import FormBuilderModal from '../components/FormBuilderModal.jsx';
 
-const PRODUCT_TYPES = ['MEAL', 'GROCERY', 'SUPPLEMENT', 'B2B_BULK', 'COMBO'];
+const PRODUCT_TYPES = ['GENERAL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'GROCERY', 'SUPPLEMENT', 'MEAL', 'B2B_BULK', 'COMBO'];
 
 const emptyProduct = () => ({
   name: '',
   description: '',
   categoryId: '',
-  productType: 'MEAL',
+  productType: 'GENERAL',
   dietType: 'VEG',
   basePrice: 99,
   b2bPrice: '',
@@ -46,7 +46,7 @@ function ProductModal({ initial, allProducts = [], categories = [], formSchema =
   const [form, setForm] = useState(() => (initial?.id ? {
     ...initial,
     categoryId: initial.categoryId ?? initial.category?.id ?? '',
-    productType: initial.productType ?? 'MEAL',
+    productType: initial.productType ?? 'GENERAL',
     basePrice: Number(initial.basePrice),
     b2bPrice: initial.b2bPrice != null ? Number(initial.b2bPrice) : '',
     b2bMinQty: Number(initial.b2bMinQty ?? 10),

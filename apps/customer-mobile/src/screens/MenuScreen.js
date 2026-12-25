@@ -9,7 +9,7 @@ import { COLORS } from '../lib/theme';
 import ProductCard from '../components/ProductCard';
 import ProductCustomizerModal from '../components/ProductCustomizerModal';
 
-const TYPE_TABS = ['ALL', 'MEAL', 'GROCERY', 'SUPPLEMENT', 'COMBO', 'B2B_BULK'];
+const TYPE_TABS = ['ALL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'GROCERY', 'COMBO', 'B2B_BULK'];
 
 export default function MenuScreen({ navigation }) {
   const { user } = useAuth();
