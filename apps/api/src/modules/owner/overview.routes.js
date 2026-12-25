@@ -9,7 +9,7 @@ router.get('/dashboard', wrap(async (req, res) => {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
 
-  const [totalKitchens, activeKitchens, totalMeals, activeMeals, activePlans, customers, orders, kitchens, todayOrdersByK, totalOrdersByK, activity] =
+  const [totalKitchens, activeKitchens, totalMeals, activeMeals, activePlans, customers, orders, kitchens, todayOrdersByK, totalOrdersByK, ledgerByK] =
     await Promise.all([
       prisma.kcKitchen.count({ where: { businessId } }),
       prisma.kcKitchen.count({ where: { businessId, isActive: true } }),
@@ -21,7 +21,9 @@ router.get('/dashboard', wrap(async (req, res) => {
       prisma.kcKitchen.findMany({
         where: { businessId },
         select: {
-          id: true, name: true, code: true, city: true, isActive: true,
+          id: true, name: true, code: true, city: true, addressLine: true, phone: true,
+          commissionPct: true, deliveryRadiusKm: true, supportsB2C: true, supportsB2B: true,
+          latitude: true, longitude: true, isActive: true,
           _count: { select: { meals: true, customers: true, staffAccess: true } },
         },
         orderBy: { createdAt: 'desc' },
@@ -36,32 +38,58 @@ router.get('/dashboard', wrap(async (req, res) => {
         by: ['kitchenId'],
         where: { businessId, status: { not: 'CANCELLED' } },
         _count: { _all: true },
-        _sum: { totalAmount: true },
+        _sum: { totalAmount: true, ownerCommissionAmount: true, branchNetAmount: true },
       }),
-      prisma.owAuditLog.findMany({
+      prisma.branchLedger.groupBy({
+        by: ['kitchenId', 'status'],
         where: { businessId },
-        orderBy: { createdAt: 'desc' },
-        take: 8,
-        include: { actor: { select: { email: true } } },
+        _sum: { netAmount: true, commissionAmount: true },
       }),
     ]);
 
   const todayMap = new Map(todayOrdersByK.map((r) => [r.kitchenId, r]));
   const totalMap = new Map(totalOrdersByK.map((r) => [r.kitchenId, r]));
+  const ledgerMap = new Map();
+  for (const row of ledgerByK) {
+    const entry = ledgerMap.get(row.kitchenId) ?? { pending: 0, paid: 0 };
+    if (row.status === 'PAID') entry.paid += Number(row._sum?.netAmount ?? 0);
+    else entry.pending += Number(row._sum?.netAmount ?? 0);
+    ledgerMap.set(row.kitchenId, entry);
+  }
 
   const kitchenStats = kitchens.map((k) => {
     const td = todayMap.get(k.id);
     const tt = totalMap.get(k.id);
+    const lg = ledgerMap.get(k.id) ?? { pending: 0, paid: 0 };
+    const totalSales = Number(tt?._sum?.totalAmount ?? 0);
+    const commissionPct = Number(k.commissionPct ?? 15);
+    const rawOwner = Number(tt?._sum?.ownerCommissionAmount ?? 0);
+    const ownerEarned = rawOwner > 0 ? rawOwner : Number(((totalSales * commissionPct) / 100).toFixed(2));
+    const rawBranch = Number(tt?._sum?.branchNetAmount ?? 0);
+    const branchNet = rawBranch > 0 ? rawBranch : Number((totalSales - ownerEarned).toFixed(2));
+
     return {
       id: k.id,
       name: k.name,
       code: k.code,
       city: k.city,
+      addressLine: k.addressLine,
+      phone: k.phone,
+      commissionPct,
+      deliveryRadiusKm: Number(k.deliveryRadiusKm ?? 10),
+      supportsB2C: k.supportsB2C,
+      supportsB2B: k.supportsB2B,
+      latitude: k.latitude,
+      longitude: k.longitude,
       isActive: k.isActive,
       todayOrders: td?._count?._all ?? 0,
       todaySales: Number(td?._sum?.totalAmount ?? 0),
       totalOrders: tt?._count?._all ?? 0,
-      totalSales: Number(tt?._sum?.totalAmount ?? 0),
+      totalSales,
+      ownerEarned,
+      branchNet,
+      pendingPayout: lg.pending,
+      paidPayout: lg.paid,
       productsCount: k._count.meals,
       customersCount: k._count.customers,
       staffCount: k._count.staffAccess,
@@ -79,10 +107,6 @@ router.get('/dashboard', wrap(async (req, res) => {
       customers,
       orders,
       kitchenStats,
-      recentActivity: activity.map((a) => ({
-        id: a.id, action: a.action, entityType: a.entityType,
-        name: a.metadata?.name ?? null, actor: a.actor?.email ?? null, createdAt: a.createdAt,
-      })),
     },
   });
 }));
