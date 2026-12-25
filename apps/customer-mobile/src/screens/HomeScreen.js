@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { api } from '../lib/api';
+import { api, resolveMediaUrl } from '../lib/api';
 import { useCart } from '../lib/cart';
 import { COLORS } from '../lib/theme';
 import ProductCard from '../components/ProductCard';
@@ -38,9 +38,9 @@ export default function HomeScreen({ navigation }) {
   useFocusEffect(useCallback(() => { loadProducts(); }, [loadProducts]));
 
   const offerCards = useMemo(() => {
-    const list = products
+    return products
       .filter((p) => Number(p.discountPercent ?? 0) > 0 && !p.isSoldOut && Number(p.stockQty ?? 0) > 0)
-      .slice(0, 4)
+      .slice(0, 6)
       .map((p) => ({
         id: `deal-${p.id}`,
         tag: `${Number(p.discountPercent)}% OFF`,
@@ -50,18 +50,7 @@ export default function HomeScreen({ navigation }) {
         accent: COLORS.brand,
         onPress: () => setSelectedProduct(p),
       }));
-
-    list.push({
-      id: 'promo-explore',
-      tag: 'MARKETPLACE',
-      title: 'Food, Cafe, Pizza & More',
-      sub: 'Browse all branches & categories',
-      bg: '#1c1917',
-      accent: '#f59e0b',
-      onPress: () => navigation.navigate('Menu'),
-    });
-    return list;
-  }, [products, navigation]);
+  }, [products]);
 
   const trendingProducts = useMemo(() => {
     const t = products.filter((p) => p.isTrending && !p.isSoldOut && Number(p.stockQty ?? 0) > 0);
@@ -108,15 +97,17 @@ export default function HomeScreen({ navigation }) {
         </View>
 
         {/* Offers Carousel */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.offerCarousel}>
-          {offerCards.map((c) => (
-            <Pressable key={c.id} onPress={c.onPress} style={[styles.offerCard, { backgroundColor: c.bg }]}>
-              <Text style={[styles.offerTag, { color: c.accent }]}>{c.tag}</Text>
-              <Text style={styles.offerTitle} numberOfLines={1}>{c.title}</Text>
-              <Text style={styles.offerSub} numberOfLines={1}>{c.sub}</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        {offerCards.length > 0 && (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.offerCarousel}>
+            {offerCards.map((c) => (
+              <Pressable key={c.id} onPress={c.onPress} style={[styles.offerCard, { backgroundColor: c.bg }]}>
+                <Text style={[styles.offerTag, { color: c.accent }]}>{c.tag}</Text>
+                <Text style={styles.offerTitle} numberOfLines={1}>{c.title}</Text>
+                <Text style={styles.offerSub} numberOfLines={1}>{c.sub}</Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
 
         {/* Trending Carousel */}
         {trendingProducts.length > 0 && (
@@ -131,8 +122,10 @@ export default function HomeScreen({ navigation }) {
               {trendingProducts.map((item) => {
                 const finalPrice = Number(item.discountedPrice ?? item.basePrice ?? 0);
                 const disc = Number(item.discountPercent ?? 0);
+                const thumb = resolveMediaUrl(item.images?.[0]);
                 return (
                   <Pressable key={item.id} onPress={() => setSelectedProduct(item)} style={styles.trendCard}>
+                    {!!thumb && <Image source={{ uri: thumb }} style={styles.trendImg} />}
                     <View style={styles.trendTop}>
                       <Text style={styles.trendCat} numberOfLines={1}>{item.category?.name || item.productType}</Text>
                       {disc > 0 && <Text style={styles.trendDisc}>{disc}% OFF</Text>}
@@ -174,8 +167,10 @@ export default function HomeScreen({ navigation }) {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trendCarousel}>
               {comboProducts.map((item) => {
                 const finalPrice = Number(item.discountedPrice ?? item.basePrice ?? 0);
+                const thumb = resolveMediaUrl(item.images?.[0]);
                 return (
                   <Pressable key={item.id} onPress={() => setSelectedProduct(item)} style={styles.trendCard}>
+                    {!!thumb && <Image source={{ uri: thumb }} style={styles.trendImg} />}
                     <Text style={styles.trendName} numberOfLines={1}>{item.name}</Text>
                     {!!item.kitchen?.name && <Text style={styles.trendBranch} numberOfLines={1}>{item.kitchen.name}</Text>}
                     <View style={styles.trendFoot}>
@@ -300,6 +295,7 @@ const styles = StyleSheet.create({
   trendCard: {
     width: 156, backgroundColor: COLORS.surface, borderRadius: 14, padding: 12,
   },
+  trendImg: { width: '100%', height: 92, borderRadius: 10, marginBottom: 8, backgroundColor: COLORS.bg },
   trendTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   trendCat: { color: COLORS.brand, fontSize: 10, fontWeight: '700', flex: 1, paddingRight: 4 },
   trendDisc: { color: COLORS.success, fontSize: 10, fontWeight: '800' },
