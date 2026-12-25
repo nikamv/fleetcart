@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { authenticate, requireRole } from '../../middleware/auth.js';
 import { ROLES } from '@fleetcart/shared';
-import { kitchensRouter, kitchenStaffRouter } from './kitchens.routes.js';
+import { branchesRouter, branchStaffRouter } from './branches.routes.js';
 import businessRouter from './business.routes.js';
 import overviewRouter from './overview.routes.js';
 import settlementsRouter from './settlements.routes.js';
@@ -16,8 +16,8 @@ router.use(authenticate, requireRole(ROLES.OWNER));
 
 router.use('/business', businessRouter);
 router.use('/branches', availabilityRouter);
-router.use('/branches', kitchensRouter);
-router.use('/branch-staff', kitchenStaffRouter);
+router.use('/branches', branchesRouter);
+router.use('/branch-staff', branchStaffRouter);
 router.use('/allergens', allergensRouter);
 router.use('/ingredients', ingredientsRouter);
 router.use('/recipes', recipesRouter);

@@ -4,9 +4,9 @@ import { createKitchenSchema, passwordSchema, emailSchema } from '@fleetcart/val
 import { createCrudRouter } from '../../utils/crud.js';
 import { assertOwned } from '../../utils/ownership.js';
 
-export const kitchensRouter = createCrudRouter({
+export const branchesRouter = createCrudRouter({
   model: 'kcKitchen',
-  entity: 'kitchen',
+  entity: 'branch',
   createSchema: createKitchenSchema.extend({ isActive: z.boolean().default(true) }),
   searchFields: ['name', 'code', 'city'],
   orderBy: { createdAt: 'desc' },
@@ -31,9 +31,9 @@ const staffSchema = z.object({
 });
 
 /** Only the Owner creates kitchen accounts and assigns them to kitchens. */
-export const kitchenStaffRouter = createCrudRouter({
+export const branchStaffRouter = createCrudRouter({
   model: 'kcStaff',
-  entity: 'kitchen staff',
+  entity: 'branch staff',
   createSchema: staffSchema,
   updateSchema: staffSchema.partial().extend({ password: passwordSchema.optional().or(z.literal('').transform(() => undefined)) }),
   searchFields: ['fullName', 'email'],
