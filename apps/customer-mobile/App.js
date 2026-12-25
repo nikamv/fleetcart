@@ -18,7 +18,6 @@ import PaymentScreen from './src/screens/PaymentScreen';
 import OrdersScreen from './src/screens/OrdersScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import NotificationBanner from './src/components/NotificationBanner';
-import { startStepTracking } from './src/lib/stepTracker';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -127,11 +126,5 @@ export default function App() {
 
 function AuthenticatedBanner({ onOpenOrders }) {
   const { user } = useAuth();
-  React.useEffect(() => {
-    if (!user) return undefined;
-    let cleanup = () => {};
-    startStepTracking({ goalName: user.goal }).then((stop) => { cleanup = stop; });
-    return () => cleanup();
-  }, [user]);
   return user ? <NotificationBanner onOpenOrders={onOpenOrders} /> : null;
 }

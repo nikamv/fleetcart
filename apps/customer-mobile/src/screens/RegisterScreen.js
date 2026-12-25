@@ -16,12 +16,6 @@ import { useAuth } from '../lib/auth';
 import { COLORS } from '../lib/theme';
 import OtpInput from '../components/OtpInput';
 
-const GOALS = [
-  { key: 'Fat loss', label: 'Fat Loss', kcal: '1800', icon: 'flame-outline' },
-  { key: 'Muscle gain', label: 'Muscle Gain', kcal: '2500', icon: 'barbell-outline' },
-  { key: 'Maintenance', label: 'Stay Fit', kcal: '2150', icon: 'heart-outline' },
-];
-
 export default function RegisterScreen({ navigation }) {
   const { sendOtp, registerWithOtp } = useAuth();
   const [step, setStep] = useState(1); // 1: details, 2: OTP verify
@@ -30,8 +24,6 @@ export default function RegisterScreen({ navigation }) {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
-  const [goal, setGoal] = useState('Muscle gain');
-  const [dailyCalories, setDailyCalories] = useState('2500');
   const [otp, setOtp] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -83,8 +75,6 @@ export default function RegisterScreen({ navigation }) {
         email: email.trim(),
         password,
         phone: phone.trim() || null,
-        goal: goal.trim() || null,
-        dailyCalories: dailyCalories ? Number(dailyCalories) : null,
         otp,
       });
     } catch (e) {
@@ -104,7 +94,7 @@ export default function RegisterScreen({ navigation }) {
           <Text style={styles.title}>{step === 1 ? 'Create Your Account' : 'Verify Your Email'}</Text>
           <Text style={styles.sub}>
             {step === 1
-              ? 'Personalize your fitness goal and daily calorie target.'
+              ? 'Sign up to order from nearby FleetCart branches.'
               : `We sent a 6-digit code to ${email.trim()}`}
           </Text>
         </Animated.View>
@@ -144,29 +134,6 @@ export default function RegisterScreen({ navigation }) {
                 <Pressable onPress={() => setShowPass((s) => !s)} hitSlop={8}>
                   <Ionicons name={showPass ? 'eye-off-outline' : 'eye-outline'} size={18} color={COLORS.muted} />
                 </Pressable>
-              </View>
-
-              <Text style={styles.label}>Fitness Goal</Text>
-              <View style={styles.goalRow}>
-                {GOALS.map((g) => {
-                  const on = goal === g.key;
-                  return (
-                    <Pressable
-                      key={g.key}
-                      style={[styles.goalChip, on && styles.goalChipOn]}
-                      onPress={() => { setGoal(g.key); setDailyCalories(g.kcal); }}
-                    >
-                      <Ionicons name={g.icon} size={15} color={on ? COLORS.brand : COLORS.muted} />
-                      <Text style={[styles.goalText, on && styles.goalTextOn]}>{g.label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              <Text style={styles.label}>Daily Calorie Target (kcal)</Text>
-              <View style={styles.inputRow}>
-                <Ionicons name="nutrition-outline" size={18} color={COLORS.muted} />
-                <TextInput style={styles.inputInner} value={dailyCalories} onChangeText={setDailyCalories} keyboardType="numeric" placeholder="2500" placeholderTextColor={COLORS.muted} />
               </View>
 
               {!!error && <Text style={styles.error}>{error}</Text>}

@@ -11,7 +11,7 @@ import ProductCustomizerModal from '../components/ProductCustomizerModal';
 const FILTERS = ['All', 'Food', 'Cafe', 'Pizza', 'Snacks', 'Hotel', 'Grocery', 'Diet'];
 
 export default function HomeScreen({ navigation }) {
-  const { addItem, orderType, setOrderType, itemCount, totalPrice } = useCart();
+  const { addItem, itemCount, totalPrice } = useCart();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -24,7 +24,7 @@ export default function HomeScreen({ navigation }) {
     setLoadError('');
     try {
       const prodRes = await api.get('/customer/products', {
-        params: { type: orderType, ...(search.trim() ? { q: search.trim() } : {}) },
+        params: { type: 'B2C', ...(search.trim() ? { q: search.trim() } : {}) },
       });
       setProducts(prodRes.data.data ?? []);
     } catch (e) {
@@ -33,7 +33,7 @@ export default function HomeScreen({ navigation }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [orderType, search]);
+  }, [search]);
 
   useFocusEffect(useCallback(() => { loadProducts(); }, [loadProducts]));
 
@@ -51,28 +51,17 @@ export default function HomeScreen({ navigation }) {
         onPress: () => setSelectedProduct(p),
       }));
 
-    list.push(
-      {
-        id: 'promo-b2b',
-        tag: 'BULK / B2B',
-        title: 'Wholesale & Bulk Orders',
-        sub: 'Switch to B2B mode for bulk pricing',
-        bg: '#0f2233',
-        accent: '#38bdf8',
-        onPress: () => setOrderType('B2B'),
-      },
-      {
-        id: 'promo-explore',
-        tag: 'MARKETPLACE',
-        title: 'Food, Cafe, Pizza & More',
-        sub: 'Browse all branches & categories',
-        bg: '#1c1917',
-        accent: '#f59e0b',
-        onPress: () => navigation.navigate('Menu'),
-      },
-    );
+    list.push({
+      id: 'promo-explore',
+      tag: 'MARKETPLACE',
+      title: 'Food, Cafe, Pizza & More',
+      sub: 'Browse all branches & categories',
+      bg: '#1c1917',
+      accent: '#f59e0b',
+      onPress: () => navigation.navigate('Menu'),
+    });
     return list;
-  }, [products, setOrderType, navigation]);
+  }, [products, navigation]);
 
   const trendingProducts = useMemo(() => {
     const t = products.filter((p) => p.isTrending && !p.isSoldOut && Number(p.stockQty ?? 0) > 0);
@@ -101,20 +90,6 @@ export default function HomeScreen({ navigation }) {
         contentContainerStyle={{ paddingTop: 14, paddingBottom: itemCount ? 92 : 28 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadProducts(); }} tintColor={COLORS.brand} />}
       >
-        {/* B2C / B2B Switcher */}
-        <View style={styles.modeWrap}>
-          {['B2C', 'B2B'].map((m) => {
-            const active = orderType === m;
-            return (
-              <Pressable key={m} onPress={() => setOrderType(m)} style={[styles.modeBtn, active && styles.modeBtnActive]}>
-                <Text style={[styles.modeText, active && styles.modeTextActive]}>
-                  {m === 'B2C' ? 'Retail (B2C)' : 'Bulk / B2B'}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-
         {/* Clean Search Bar */}
         <View style={styles.searchWrap}>
           <Ionicons name="search" size={17} color={COLORS.muted} />
@@ -198,9 +173,7 @@ export default function HomeScreen({ navigation }) {
             </View>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.trendCarousel}>
               {comboProducts.map((item) => {
-                const finalPrice = orderType === 'B2B' && item.b2bPrice != null
-                  ? Number(item.b2bPrice)
-                  : Number(item.discountedPrice ?? item.basePrice ?? 0);
+                const finalPrice = Number(item.discountedPrice ?? item.basePrice ?? 0);
                 return (
                   <Pressable key={item.id} onPress={() => setSelectedProduct(item)} style={styles.trendCard}>
                     <Text style={styles.trendName} numberOfLines={1}>{item.name}</Text>
@@ -210,12 +183,10 @@ export default function HomeScreen({ navigation }) {
                       <Pressable style={styles.trendAdd} onPress={() => addItem({
                         productId: item.id,
                         name: item.name,
-                        quantity: orderType === 'B2B' ? Number(item.b2bMinQty ?? 10) : 1,
+                        quantity: 1,
                         optionIds: [],
                         optionNames: [],
-                        unitPrice: Number(item.discountedPrice ?? item.basePrice ?? 0),
-                        b2bPrice: item.b2bPrice != null ? Number(item.b2bPrice) : null,
-                        b2bMinQty: Number(item.b2bMinQty ?? 10),
+                        unitPrice: finalPrice,
                         unitCalories: Number(item.calories),
                       })}>
                         <Text style={styles.trendAddText}>ADD</Text>
@@ -259,7 +230,7 @@ export default function HomeScreen({ navigation }) {
           ) : (
             <View style={{ gap: 10 }}>
               {filteredProducts.map((item) => (
-                <ProductCard key={item.id} item={item} orderType={orderType} onCustomize={setSelectedProduct} onQuickAdd={addItem} />
+                <ProductCard key={item.id} item={item} onCustomize={setSelectedProduct} onQuickAdd={addItem} />
               ))}
             </View>
           )}
@@ -275,7 +246,6 @@ export default function HomeScreen({ navigation }) {
 
       <ProductCustomizerModal
         product={selectedProduct}
-        orderType={orderType}
         onClose={() => setSelectedProduct(null)}
         onAddToCart={addItem}
       />

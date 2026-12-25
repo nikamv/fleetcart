@@ -14,25 +14,12 @@ import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { calculateNutritionFromSteps, loadActivityPrefs, saveActivityPrefs } from '../lib/fitness';
-import { addManualSteps, getTodaySteps } from '../lib/stepTracker';
 import { COLORS } from '../lib/theme';
-
-const GOALS = [
-  { key: 'Fat loss', label: 'Fat Loss', kcal: 1800, icon: 'flame-outline' },
-  { key: 'Muscle gain', label: 'Muscle Gain', kcal: 2500, icon: 'barbell-outline' },
-  { key: 'Maintenance', label: 'Stay Fit', kcal: 2150, icon: 'heart-outline' },
-];
 
 export default function ProfileScreen() {
   const { user, updateUser, logout } = useAuth();
   const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
-  const [goal, setGoal] = useState(user?.goal ?? 'Muscle gain');
-  const [dailyCalories, setDailyCalories] = useState(user?.dailyCalories ? String(user.dailyCalories) : '2200');
-  const [steps, setSteps] = useState(8000);
-  const [walkedSteps, setWalkedSteps] = useState(0);
-  const [weightKg, setWeightKg] = useState(70);
   const [address, setAddress] = useState(user?.address ?? '');
   const [locationUrl, setLocationUrl] = useState(user?.locationUrl ?? '');
   const [showManualMap, setShowManualMap] = useState(false);
@@ -49,14 +36,7 @@ export default function ProfileScreen() {
       Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
       Animated.spring(slideAnim, { toValue: 0, tension: 60, friction: 9, useNativeDriver: true }),
     ]).start();
-    loadActivityPrefs().then((p) => {
-      setSteps(p.steps);
-      setWeightKg(p.weightKg);
-    });
-    getTodaySteps().then(setWalkedSteps);
   }, [fadeAnim, slideAnim]);
-
-  const stepPlan = calculateNutritionFromSteps({ steps, weightKg, goal });
 
   const initials = (fullName || user?.fullName || 'G')
     .trim()
@@ -96,12 +76,6 @@ export default function ProfileScreen() {
     }
   };
 
-  const adjustKcal = (delta) => {
-    const cur = Number(dailyCalories || 2000);
-    const next = Math.min(5000, Math.max(1000, cur + delta));
-    setDailyCalories(String(next));
-  };
-
   const save = async () => {
     setBusy(true);
     setMsg('');
@@ -110,12 +84,9 @@ export default function ProfileScreen() {
       const res = await api.patch('/customer/me', {
         fullName: fullName.trim() || undefined,
         phone: phone.trim() || null,
-        goal: goal.trim() || null,
-        dailyCalories: dailyCalories ? Number(dailyCalories) : null,
         address: address.trim() || null,
         locationUrl: locationUrl.trim() || null,
       });
-      await saveActivityPrefs({ steps, weightKg });
       await updateUser(res.data.data.user);
       setMsg('Profile & delivery details saved!');
     } catch (e) {
@@ -137,12 +108,6 @@ export default function ProfileScreen() {
           <View style={{ flex: 1 }}>
             <Text style={styles.name}>{fullName || user?.fullName}</Text>
             <Text style={styles.email}>{user?.email}</Text>
-            <View style={styles.badgeRow}>
-              <View style={styles.goalBadge}>
-                <Ionicons name="flame" size={12} color={COLORS.brand} />
-                <Text style={styles.goalBadgeText}>{goal || 'Fitness'} · {dailyCalories || 2200} kcal</Text>
-              </View>
-            </View>
           </View>
         </View>
 
@@ -234,114 +199,6 @@ export default function ProfileScreen() {
               />
             </View>
           )}
-        </View>
-
-        {/* Fitness Target Card */}
-        <View style={styles.sectionCard}>
-          <View style={styles.sectionHeader}>
-            <Ionicons name="fitness-outline" size={18} color={COLORS.brand} />
-            <Text style={styles.sectionTitle}>Fitness & Calorie Target</Text>
-          </View>
-
-          <Text style={styles.label}>Select Goal</Text>
-          <View style={styles.goalRow}>
-            {GOALS.map((g) => {
-              const on = goal.toLowerCase() === g.key.toLowerCase();
-              return (
-                <Pressable
-                  key={g.key}
-                  style={[styles.goalChip, on && styles.goalChipOn]}
-                  onPress={() => { setGoal(g.key); setDailyCalories(String(g.kcal)); }}
-                >
-                  <Ionicons name={g.icon} size={15} color={on ? COLORS.brand : COLORS.muted} />
-                  <Text style={[styles.goalText, on && styles.goalTextOn]}>{g.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <Text style={styles.label}>Daily Calorie Target (kcal)</Text>
-          <View style={styles.kcalRow}>
-            <Pressable style={styles.kcalBtn} onPress={() => adjustKcal(-100)}>
-              <Text style={styles.kcalBtnText}>-100</Text>
-            </Pressable>
-            <TextInput
-              style={styles.kcalInput}
-              value={dailyCalories}
-              onChangeText={setDailyCalories}
-              keyboardType="numeric"
-              placeholder="2200"
-              placeholderTextColor={COLORS.muted}
-            />
-            <Pressable style={styles.kcalBtn} onPress={() => adjustKcal(100)}>
-              <Text style={styles.kcalBtnText}>+100</Text>
-            </Pressable>
-          </View>
-
-          <Text style={styles.label}>Daily Walk Steps & Body Weight</Text>
-          <View style={styles.stepChipRow}>
-            {[5000, 8000, 10000, 12000].map((s) => {
-              const on = steps === s;
-              return (
-                <Pressable key={s} onPress={() => setSteps(s)} style={[styles.stepChip, on && styles.stepChipOn]}>
-                  <Text style={[styles.stepChipText, on && styles.stepChipTextOn]}>{(s / 1000).toFixed(0)}k steps</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <View style={styles.dualRow}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.miniLabel}>Steps / Day</Text>
-              <View style={styles.miniStepper}>
-                <Pressable onPress={() => setSteps((v) => Math.max(1000, v - 1000))} style={styles.miniBtn}><Text style={styles.miniBtnText}>-</Text></Pressable>
-                <Text style={styles.miniVal}>{steps.toLocaleString()}</Text>
-                <Pressable onPress={() => setSteps((v) => Math.min(30000, v + 1000))} style={styles.miniBtn}><Text style={styles.miniBtnText}>+</Text></Pressable>
-              </View>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.miniLabel}>Weight (kg)</Text>
-              <View style={styles.miniStepper}>
-                <Pressable onPress={() => setWeightKg((v) => Math.max(40, v - 2))} style={styles.miniBtn}><Text style={styles.miniBtnText}>-</Text></Pressable>
-                <Text style={styles.miniVal}>{weightKg} kg</Text>
-                <Pressable onPress={() => setWeightKg((v) => Math.min(160, v + 2))} style={styles.miniBtn}><Text style={styles.miniBtnText}>+</Text></Pressable>
-              </View>
-            </View>
-          </View>
-
-          <View style={styles.stepPlanBox}>
-            <View style={styles.walkHeadRow}>
-              <Text style={styles.stepPlanTitle}>
-                🚶 Today: {walkedSteps.toLocaleString()} / {stepPlan.steps.toLocaleString()} steps
-              </Text>
-              <Pressable
-                style={styles.walkAddBtn}
-                onPress={async () => {
-                  const next = await addManualSteps(1000, goal);
-                  setWalkedSteps(next);
-                }}
-              >
-                <Text style={styles.walkAddText}>+1k Walk</Text>
-              </Pressable>
-            </View>
-            <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${Math.min(100, Math.round((walkedSteps / Math.max(1, stepPlan.steps)) * 100))}%` }]} />
-            </View>
-            <Text style={styles.stepPlanSub}>
-              Target burn: ~{stepPlan.burnKcal} kcal · Need: {stepPlan.recommendedKcal} kcal · {stepPlan.proteinG}g Protein
-            </Text>
-            <Pressable
-              style={styles.applyPlanBtn}
-              onPress={() => {
-                setDailyCalories(String(stepPlan.recommendedKcal));
-                saveActivityPrefs({ steps, weightKg });
-                setIsError(false);
-                setMsg(`Applied ${stepPlan.recommendedKcal} kcal (${stepPlan.proteinG}g protein) — tap Save Changes!`);
-              }}
-            >
-              <Text style={styles.applyPlanText}>Apply Recommended Target</Text>
-            </Pressable>
-          </View>
         </View>
 
         {!!msg && (

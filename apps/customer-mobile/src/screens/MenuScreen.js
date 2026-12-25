@@ -8,10 +8,10 @@ import { COLORS } from '../lib/theme';
 import ProductCard from '../components/ProductCard';
 import ProductCustomizerModal from '../components/ProductCustomizerModal';
 
-const TYPE_TABS = ['ALL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'GROCERY', 'COMBO', 'B2B_BULK'];
+const TYPE_TABS = ['ALL', 'FOOD', 'CAFE', 'HOTEL', 'PIZZA', 'SNACKS', 'BEVERAGE', 'BAKERY', 'GROCERY', 'COMBO'];
 
 export default function MenuScreen({ navigation }) {
-  const { addItem, orderType, setOrderType, itemCount, totalPrice } = useCart();
+  const { addItem, itemCount, totalPrice } = useCart();
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState('');
   const [typeTab, setTypeTab] = useState('ALL');
@@ -24,7 +24,7 @@ export default function MenuScreen({ navigation }) {
     setError('');
     try {
       const params = {
-        type: typeTab === 'ALL' ? orderType : typeTab,
+        type: typeTab === 'ALL' ? 'B2C' : typeTab,
         ...(search.trim() ? { q: search.trim() } : {}),
       };
       const res = await api.get('/customer/products', { params });
@@ -35,7 +35,7 @@ export default function MenuScreen({ navigation }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [orderType, typeTab, search]);
+  }, [typeTab, search]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
@@ -46,13 +46,6 @@ export default function MenuScreen({ navigation }) {
   return (
     <View style={styles.container}>
       <View style={styles.controls}>
-        <View style={styles.modeRow}>
-          {['B2C', 'B2B'].map((m) => (
-            <Pressable key={m} onPress={() => setOrderType(m)} style={[styles.modeBtn, orderType === m && styles.modeBtnOn]}>
-              <Text style={[styles.modeTxt, orderType === m && { color: '#fff' }]}>{m === 'B2C' ? 'Retail (B2C)' : 'Bulk (B2B)'}</Text>
-            </Pressable>
-          ))}
-        </View>
         <View style={styles.searchBox}>
           <Ionicons name="search" size={16} color={COLORS.muted} />
           <TextInput
@@ -84,7 +77,7 @@ export default function MenuScreen({ navigation }) {
           </View>
         }
         renderItem={({ item }) => (
-          <ProductCard item={item} orderType={orderType} onCustomize={setSelected} onQuickAdd={addItem} />
+          <ProductCard item={item} onCustomize={setSelected} onQuickAdd={addItem} />
         )}
       />
 
@@ -95,7 +88,7 @@ export default function MenuScreen({ navigation }) {
         </Pressable>
       )}
 
-      <ProductCustomizerModal product={selected} orderType={orderType} onClose={() => setSelected(null)} onAddToCart={addItem} />
+      <ProductCustomizerModal product={selected} onClose={() => setSelected(null)} onAddToCart={addItem} />
     </View>
   );
 }
